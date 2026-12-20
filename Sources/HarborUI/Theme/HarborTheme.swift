@@ -35,7 +35,7 @@ public enum HarborTheme {
     public static let spaceXL: CGFloat = 28
 
     // Generous architectural geometry tokens
-    public static let sidebarWidth: CGFloat = 244
+    public static let sidebarWidth: CGFloat = 200
     public static let panelRadius: CGFloat = 8
     public static let controlRadius: CGFloat = 6
     public static let chipRadius: CGFloat = 4

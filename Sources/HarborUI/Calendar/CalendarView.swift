@@ -263,8 +263,8 @@ public struct CalendarView: View {
             .buttonStyle(HarborPrimaryButtonStyle())
             .help("New event")
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
         .background(HarborTheme.panelBackground(colorScheme))
     }
 

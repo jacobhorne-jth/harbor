@@ -31,10 +31,10 @@ public struct CalendarMiniSidebar: View {
 
                 categoriesChecklist
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 16)
+            .padding(.horizontal, 11)
+            .padding(.vertical, 14)
         }
-        .frame(width: 224)
+        .frame(width: 202)
         .background(HarborTheme.panelBackground(colorScheme))
         .onChange(of: anchorDate) { _, newDate in
             let cal = Calendar.current
@@ -63,20 +63,22 @@ public struct CalendarMiniSidebar: View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
 
         return VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 4) {
+            HStack(spacing: 2) {
                 Text(HarborTheme.monthYearFormatter.string(from: displayedMonth))
-                    .font(.system(size: 13.5, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
 
-                Spacer()
+                Spacer(minLength: 2)
 
                 Button {
                     displayedMonth = cal.date(byAdding: .month, value: -1, to: displayedMonth) ?? displayedMonth
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
+                        .frame(width: 20, height: 22)
                 }
                 .buttonStyle(.plain)
 
@@ -84,13 +86,13 @@ public struct CalendarMiniSidebar: View {
                     displayedMonth = cal.date(byAdding: .month, value: 1, to: displayedMonth) ?? displayedMonth
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 10.5, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 22, height: 22)
+                        .frame(width: 20, height: 22)
                 }
                 .buttonStyle(.plain)
             }
-            .padding(.horizontal, 4)
+            .padding(.horizontal, 3)
 
             LazyVGrid(columns: columns, spacing: 2) {
                 ForEach(Array(weekHeaders.enumerated()), id: \.offset) { _, letter in

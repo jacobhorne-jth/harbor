@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v2` in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 28 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v2` in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 29 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -40,10 +40,11 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Added collapsible `CalendarMiniSidebar` (mini month grid, colored category visibility checkboxes, Tasks overlay toggle).
-- Added floating `QuickEventPopover` modeled after Google Calendar's quick-create card with live `"(No title)"` preview tile on the grid (`Event / Task`, time/repeat, location, notes, category dot, reminder, `More options`, `Save`).
-- Updated `TimeGridView` with dark ink text on soft-saturated tiles, compact Google Calendar time strings (`9:30 – 10:50am`), location line, cascading overlap layout, and short timezone abbreviation (`PT`).
-- Added calendar toolbar search and mini-sidebar toggle.
+- Fixed a crash when dismissing `QuickEventPopover` by replacing force-unwrapped `Binding($pendingCreation)` with a safe non-force-unwrapping binding.
+- Fixed calendar column and hour alignment by locking Day Header, All-Day strip, and scrollable grid widths via preference keys (accounting for macOS scrollbars).
+- Drew full-height vertical column borders across the All-Day/Tasks strip and capped collapsed rows at 2 items with a `+N more` / `Show less` toggle.
+- Fixed `7 AM` top clipping by switching `ScrollViewReader` anchors to unique string IDs positioned slightly above each target hour line.
+- Adjusted `hourHeight` (`54pt`), day header proportions, mini-sidebar width/header wrapping (`December 2026` on one line), app sidebar width (`200pt`), and default window size (`1440×860`) for a less compressed layout.
 
 ## Verification
 
