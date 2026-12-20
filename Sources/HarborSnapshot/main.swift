@@ -263,6 +263,23 @@ private func mainAsync() throws {
         }
     }
 
+    // Today empty state snapshots (fresh empty in-memory database)
+    let emptyStore = HarborStore(repository: try HarborRepository.openInMemory())
+    for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
+        let root = ContentView(store: emptyStore, initialSection: .today, nowReference: now)
+            .environment(\.colorScheme, swiftScheme)
+        let url = outputDir.appendingPathComponent("today-empty-\(schemeLabel).png")
+        try renderPNG(view: root, size: size, appearance: nsAppearance, outputURL: url)
+        print("Wrote \(url.path)")
+    }
+
+    // Wide desktop framing check (populated Today)
+    let wideRoot = ContentView(store: store, initialSection: .today, nowReference: now)
+        .environment(\.colorScheme, .light)
+    let wideURL = outputDir.appendingPathComponent("today-wide-light.png")
+    try renderPNG(view: wideRoot, size: CGSize(width: 1480, height: 860), appearance: .aqua, outputURL: wideURL)
+    print("Wrote \(wideURL.path)")
+
     // Menu bar popover snapshot
     for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
         let popover = MenuBarPopoverView(

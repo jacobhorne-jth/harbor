@@ -13,7 +13,8 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - **Sync Abstraction (`HarborCore/Integrations`):** `CalendarSyncProvider` protocol and honest unconfigured `GoogleCalendarSyncProvider`.
 - **macOS UI (`HarborUI` / `HarborApp`):**
   - Collapsible sidebar shell (`Today`, `Calendar`, `Tasks`, `Time Blocks`, `Settings`), keyboard shortcuts, global Quick Add modal, transient undo confirmation toast, and macOS `MenuBarExtra` timer/quick-start popover.
-  - **Today:** Date header + quick add, live timestamp-based active time block banner (hidden when idle), `Up Next` / `Now` bar (hidden when idle), 60/40 Tasks and chronological Schedule columns (`Have to Do` only by default, overdue separated, deduplicated), task context menus, and linked-event indicators.
+  - **Design System (`HarborTheme` + `HarborPanel.swift`):** Structured minimalism tokens (sidebar/canvas/panel/panel-header/control surface stepping, visible low-contrast 1px borders, modest `8/5/4pt` radii, `1040pt` max content width) plus reusable `HarborPanel`, `HarborStripPanel`, `HarborEmptyState`, and `HarborPanelAction` components.
+  - **Today:** Centered structured dashboard on canvas background with date header + quick add, `HarborStripPanel` active time block (hidden when idle), `HarborStripPanel` `Up Next` / `Now` (hidden when idle), and distinct rectangular `HarborPanel` blocks for Tasks (60%, overdue sub-band, anchored inline add footer) and Schedule (40%, all-day sub-band, chronological rows, deliberate empty state with `New event`).
   - **Tasks:** Inbox, Today, Upcoming, `Have to Do`, `Want to Do`, per-category views, Completed history (including recurring records), recoverable Trash, inline natural-language creation, drag-and-drop reordering, right-click context menus (move list, assign category, priority, track, schedule via `ScheduleTaskSheet`, delete/restore), search, label filtering, full task editor.
   - **Calendar:** Day, Week (default), Month, and Agenda views; all-day/multi-day strip; current-time indicator behind opaque event cards; overlapping column layout; click/drag create, drag reschedule, bottom-edge resize (15-minute snaps); right-click event context menu; category visibility filters; linked task completion.
   - **Time Blocks:** Start sheet with user-defined categories and task/event links; live active tracking persisted across restarts; edit sheet with separate elapsed and 15-minute adjusted duration plus quick Reset button; manual retrospective logging; Day/Week/Month/Custom analytics with category breakdowns and Swift Charts daily bars.
@@ -32,21 +33,22 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Next Steps
 
-1. Wire CloudKit/`CKSyncEngine` sync and prepare an Xcode project wrapper for iOS companion and WidgetKit targets sharing `HarborCore` (Phase 2).
-2. Wire Google Calendar OAuth 2.0 + Keychain token storage when credentials are supplied.
-3. Add cross-pane task-to-calendar drag and global system-wide hotkey support as V1 usage grows.
+1. Apply `HarborPanel` structured-minimalism styling consistently to `Tasks`, `Time Blocks`, `Settings`, and `Calendar` chrome.
+2. Wire CloudKit/`CKSyncEngine` sync and prepare an Xcode project wrapper for iOS companion and WidgetKit targets sharing `HarborCore` (Phase 2).
+3. Wire Google Calendar OAuth 2.0 + Keychain token storage when credentials are supplied.
 4. Keep future phases strictly gated behind the roadmap in `PROJECT_CONTEXT.md`.
 
 ## Recent Changes
 
-- Added `ScheduleTaskSheet` for intentional date/time/duration scheduling and linked-event icons on task rows.
-- Added macOS `MenuBarExtra` live timer and quick-start popover (`MenuBarPopoverView`) showing active block, quick-start categories, `Up Next`, and top today tasks.
-- Added minimal auto-dismissing undo toast in `ContentView` driven by `HarborStore.latestUndoAction`.
-- Added unit test for linked-task completion and undo toast lifecycle, plus Light/Dark snapshots for `MenuBarPopoverView`.
+- Introduced structured-minimalism surface, border, radius, and max-width tokens in `HarborTheme.swift`.
+- Created reusable `HarborPanel`, `HarborStripPanel`, `HarborEmptyState`, and `HarborPanelAction` components in `HarborPanel.swift`.
+- Redesigned `TodayView` with distinct rectangular Tasks and Schedule panels, anchored inline add footer, aligned empty states, and `1040pt` centered layout.
+- Updated `SidebarView`, `ContentView`, and `ActiveTimeBlockBar` to align with the new surface hierarchy.
+- Added empty-state (Light/Dark) and wide-window (`1480×860`) Today snapshots to `HarborSnapshot`.
 
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
 - `swift test` passed 29/29 tests across 7 suites.
-- All 16 Light/Dark PNG snapshots inspected via `HarborSnapshot`.
-- Updated `build/Harbor.app` with latest compiled binary.
+- Inspected populated, empty, and wide-window Today snapshots in Light and Dark modes via `HarborSnapshot`.
+- Rebuilt and ad-hoc signed `build/Harbor.app`.

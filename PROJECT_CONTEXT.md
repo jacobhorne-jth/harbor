@@ -35,7 +35,7 @@ Sources/
   HarborUI/           Native SwiftUI views, design tokens, navigation shell, editors
     Theme/            HarborTheme (spacing, typography, semantic surfaces, category color helpers)
     Navigation/       ContentView (collapsible sidebar shell), SidebarView
-    Components/       CategoryBadge, QuickAddSheet, ActiveTimeBlockBar, RecurrencePicker, MenuBarPopoverView
+    Components/       CategoryBadge, QuickAddSheet, ActiveTimeBlockBar, RecurrencePicker, MenuBarPopoverView, HarborPanel
     Today/            TodayView
     Tasks/            TasksView, TaskRowView, TaskEditorView, ScheduleTaskSheet
     Calendar/         CalendarView, TimeGridView, MonthGridView, AgendaListView, EventEditorSheet
@@ -97,10 +97,18 @@ Schema versioning lives in `Sources/HarborCore/Persistence/Migrations.swift` usi
 
 ## Design System
 
-- **Typography:** System San Francisco (`Font.title2`, `Font.headline`, `Font.body`, `Font.subheadline`, `Font.caption`), tabular numerals for times and durations.
-- **Surfaces:** Neutral macOS window background, opaque subtly tinted sidebar in Light and Dark modes, subtle hairline dividers (`Color.primary.opacity(0.08)`), minimal surface tinting only for interactive selection and active state.
+Structured minimalism: a modular, slightly blocky workspace with distinct rectangular panels, subtle surface stepping, and visible low-contrast 1px borders.
+
+- **Typography:** System San Francisco with tight heading tracking (`-0.3pt` on page titles), `12pt` semibold panel headers, tabular numerals for counts, times, and durations.
+- **Surface Hierarchy (`HarborTheme`):**
+  - Light: sidebar `#EDEDF0`, canvas `#F3F3F5`, panel `#FFFFFF`, panel header `#F9F9FB`, control `#F3F3F5`.
+  - Dark: sidebar `#0E0E10`, canvas `#121214`, panel `#1A1A1D`, panel header `#1F1F23`, control `#252529`.
+- **Borders:** Visible low-contrast 1px borders (`border`: `0.095` opacity, `borderSubtle`: `0.06` internal hairlines, `borderStrong`: `0.16` elevated controls).
+- **Radii:** Modest architectural radii (`panelRadius: 8`, `controlRadius: 5`, `chipRadius: 4`) — no oversized rounded cards or drop shadows.
+- **Reusable Primitives (`HarborPanel.swift`):** `HarborPanel` (header band + count chip + trailing action + hairline + body), `HarborStripPanel` (contextual single-row strip with optional 3pt accent bar), `HarborEmptyState` (restrained icon + short label + optional action), `HarborPanelAction`.
+- **Layout:** Content constrained to `contentMaxWidth: 1040` centered on the canvas so wide windows stay composed rather than stretching edge-to-edge.
 - **Color Palette:** Neutral chrome in Light and Dark modes; restrained preset palette for user categories (Slate, Blue, Indigo, Purple, Teal, Green, Amber, Coral) plus custom color picker support.
-- **Spacing:** 4pt base unit; compact list rows (36–40pt), generous breathing room without decorative cards, gradients, or shadows.
+- **Spacing:** 4pt base unit; `38pt` panel headers, compact rows, zero decorative cards, gradients, or filler text.
 - **Scaling constraint:** New modules must **not** be automatically added to `Today`, must **not** generate redundant dashboards, and must remain behind dedicated navigation or universal search.
 
 ## Cross-Module Relationship Principles
