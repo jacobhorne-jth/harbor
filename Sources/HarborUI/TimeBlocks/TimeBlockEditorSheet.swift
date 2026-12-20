@@ -34,13 +34,13 @@ public struct TimeBlockEditorSheet: View {
             Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                 GridRow {
                     fieldLabel("Category")
-                    Picker("", selection: $draft.categoryID) {
-                        Text("None").tag(Optional<UUID>.none)
-                        ForEach(store.activeCategories) { cat in
-                            Text(cat.name).tag(Optional(cat.id))
-                        }
-                    }
-                    .labelsHidden()
+                    CategoryPicker(
+                        store: store,
+                        selection: $draft.categoryID,
+                        noneTitle: "None",
+                        style: .field
+                    )
+                    .frame(maxWidth: 220, alignment: .leading)
                 }
 
                 GridRow {

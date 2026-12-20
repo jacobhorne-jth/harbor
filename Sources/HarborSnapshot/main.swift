@@ -506,6 +506,35 @@ private func mainAsync() throws {
         try renderPNG(view: popover, size: CGSize(width: 280, height: 320), appearance: nsAppearance, outputURL: url)
         print("Wrote \(url.path)")
     }
+
+    // EventQuickCard, EventEditorSheet, and CategoryDropdownListPreview snapshots
+    if let sampleEvent = store.events.first(where: { $0.location != "" }) ?? store.events.first {
+        for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
+            let quickCard = ZStack {
+                Color.black.opacity(swiftScheme == .dark ? 0.35 : 0.14)
+                EventQuickCard(store: store, eventID: sampleEvent.id, onEdit: { _ in }, onClose: {})
+            }
+            .environment(\.colorScheme, swiftScheme)
+            let quickURL = outputDir.appendingPathComponent("event-quick-card-\(schemeLabel).png")
+            try renderPNG(view: quickCard, size: CGSize(width: 520, height: 480), appearance: nsAppearance, outputURL: quickURL)
+            print("Wrote \(quickURL.path)")
+
+            let editor = EventEditorSheet(store: store, event: sampleEvent, isNew: false)
+                .environment(\.colorScheme, swiftScheme)
+            let editorURL = outputDir.appendingPathComponent("event-editor-\(schemeLabel).png")
+            try renderPNG(view: editor, size: CGSize(width: 580, height: 610), appearance: nsAppearance, outputURL: editorURL)
+            print("Wrote \(editorURL.path)")
+
+            let dropdown = ZStack {
+                HarborTheme.canvasBackground(swiftScheme)
+                CategoryDropdownListPreview(categories: store.activeCategories, selectedID: sampleEvent.categoryID)
+            }
+            .environment(\.colorScheme, swiftScheme)
+            let dropdownURL = outputDir.appendingPathComponent("category-dropdown-\(schemeLabel).png")
+            try renderPNG(view: dropdown, size: CGSize(width: 280, height: 320), appearance: nsAppearance, outputURL: dropdownURL)
+            print("Wrote \(dropdownURL.path)")
+        }
+    }
 }
 
 try MainActor.assumeIsolated {

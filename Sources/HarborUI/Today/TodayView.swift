@@ -14,6 +14,7 @@ public struct TodayView: View {
     @State private var inlineTaskInput = ""
     @State private var editingTask: TaskItem? = nil
     @State private var schedulingTask: TaskItem? = nil
+    @State private var inspectingEventID: UUID? = nil
     @State private var editingEvent: CalendarEvent? = nil
     @State private var creatingEvent: CalendarEvent? = nil
 
@@ -143,6 +144,34 @@ public struct TodayView: View {
         .sheet(item: $schedulingTask) { task in
             ScheduleTaskSheet(store: store, task: task, initialDate: nowReference ?? Date())
         }
+        .overlay {
+            if let eventID = inspectingEventID {
+                ZStack {
+                    Color.black.opacity(colorScheme == .dark ? 0.28 : 0.14)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                inspectingEventID = nil
+                            }
+                        }
+
+                    EventQuickCard(
+                        store: store,
+                        eventID: eventID,
+                        onEdit: { event in
+                            inspectingEventID = nil
+                            editingEvent = event
+                        },
+                        onClose: {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                inspectingEventID = nil
+                            }
+                        }
+                    )
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+                }
+            }
+        }
         .sheet(item: $editingEvent) { event in
             EventEditorSheet(store: store, event: event, isNew: false)
         }
@@ -214,7 +243,9 @@ public struct TodayView: View {
         }
         .contentShape(Rectangle())
         .onTapGesture {
-            editingEvent = event
+            withAnimation(.easeOut(duration: 0.14)) {
+                inspectingEventID = event.id
+            }
         }
     }
 
@@ -493,7 +524,9 @@ public struct TodayView: View {
         .background(isCurrent ? color.opacity(colorScheme == .dark ? 0.12 : 0.07) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
-            editingEvent = event
+            withAnimation(.easeOut(duration: 0.14)) {
+                inspectingEventID = event.id
+            }
         }
     }
 

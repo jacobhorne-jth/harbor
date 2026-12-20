@@ -214,15 +214,13 @@ public struct QuickAddSheet: View {
     }
 
     private var categoryPicker: some View {
-        Picker("Category", selection: $selectedCategoryID) {
-            Text("No category").tag(Optional<UUID>.none)
-            ForEach(store.activeCategories) { category in
-                Text(category.name).tag(Optional(category.id))
-            }
-        }
-        .labelsHidden()
-        .controlSize(.large)
-        .frame(maxWidth: 180)
+        CategoryPicker(
+            store: store,
+            selection: $selectedCategoryID,
+            noneTitle: "No category",
+            style: .field
+        )
+        .frame(maxWidth: 200)
     }
 
     private var activeTasks: [TaskItem] {

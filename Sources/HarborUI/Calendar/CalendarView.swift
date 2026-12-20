@@ -10,6 +10,7 @@ public struct CalendarView: View {
     @State private var showingSearch: Bool = false
     @State private var searchQuery: String = ""
     @State private var pendingCreation: PendingSlotCreation? = nil
+    @State private var inspectingEventID: UUID? = nil
     @State private var editingEvent: EventDraft? = nil
     @State private var editingTask: TaskItem? = nil
     private let nowReference: Date?
@@ -80,7 +81,9 @@ public struct CalendarView: View {
                             },
                             onSelectEvent: { event in
                                 pendingCreation = nil
-                                editingEvent = EventDraft(event: event, isNew: false)
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    inspectingEventID = event.id
+                                }
                             },
                             onSelectTask: { task in
                                 editingTask = task
@@ -102,7 +105,9 @@ public struct CalendarView: View {
                             },
                             onSelectEvent: { event in
                                 pendingCreation = nil
-                                editingEvent = EventDraft(event: event, isNew: false)
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    inspectingEventID = event.id
+                                }
                             },
                             onSelectTask: { task in
                                 editingTask = task
@@ -122,7 +127,9 @@ public struct CalendarView: View {
                                 mode = .day
                             },
                             onSelectEvent: { event in
-                                editingEvent = EventDraft(event: event, isNew: false)
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    inspectingEventID = event.id
+                                }
                             }
                         )
 
@@ -133,12 +140,42 @@ public struct CalendarView: View {
                             occurrences: occurrences,
                             nowReference: now,
                             onSelectEvent: { event in
-                                editingEvent = EventDraft(event: event, isNew: false)
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    inspectingEventID = event.id
+                                }
                             }
                         )
                     }
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .overlay {
+            if let eventID = inspectingEventID {
+                ZStack {
+                    Color.black.opacity(colorScheme == .dark ? 0.28 : 0.14)
+                        .ignoresSafeArea()
+                        .onTapGesture {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                inspectingEventID = nil
+                            }
+                        }
+
+                    EventQuickCard(
+                        store: store,
+                        eventID: eventID,
+                        onEdit: { event in
+                            inspectingEventID = nil
+                            editingEvent = EventDraft(event: event, isNew: false)
+                        },
+                        onClose: {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                inspectingEventID = nil
+                            }
+                        }
+                    )
+                    .transition(.scale(scale: 0.96).combined(with: .opacity))
+                }
             }
         }
         .sheet(item: $editingEvent) { draft in

@@ -122,14 +122,13 @@ public struct HabitEditorSheet: View {
                 Text("Category")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(.secondary)
-                Picker("Category", selection: $categoryID) {
-                    Text("None").tag(Optional<UUID>.none)
-                    ForEach(store.activeCategories) { cat in
-                        Text(cat.name).tag(Optional(cat.id))
-                    }
-                }
-                .labelsHidden()
-                .frame(maxWidth: 200, alignment: .leading)
+                CategoryPicker(
+                    store: store,
+                    selection: $categoryID,
+                    noneTitle: "None",
+                    style: .field
+                )
+                .frame(maxWidth: 220, alignment: .leading)
             }
 
             Rectangle()
