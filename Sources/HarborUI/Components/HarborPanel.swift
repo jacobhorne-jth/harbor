@@ -204,6 +204,7 @@ public struct HarborPanelAction: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
     }
 }
 
@@ -226,6 +227,7 @@ public struct HarborPrimaryButtonStyle: ButtonStyle {
                     .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1.0) : 0.35),
                 in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
             )
+            .harborCursor(isEnabled ? .pointingHand : .arrow)
     }
 }
 

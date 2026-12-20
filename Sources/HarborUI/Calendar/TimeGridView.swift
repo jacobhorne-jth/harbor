@@ -34,12 +34,21 @@ public struct TimeGridView: View {
     @State private var lastDragSnapKey: String? = nil
 
     @State private var resizingEventID: UUID? = nil
+    @State private var resizingEdge: ResizeEdge = .bottom
     @State private var resizeDeltaY: CGFloat = 0
     @State private var lastResizeSnapMinute: Int? = nil
+
+    @State private var draggingPendingOffset: CGSize = .zero
+    @State private var isDraggingPending: Bool = false
 
     @State private var expandedAllDay: Bool = false
     @State private var measuredHeaderWidth: CGFloat = 0
     @State private var measuredScrollColumnsWidth: CGFloat = 0
+
+    private enum ResizeEdge {
+        case top
+        case bottom
+    }
 
     public init(
         store: HarborStore,
@@ -390,6 +399,7 @@ public struct TimeGridView: View {
                                 }
                                 .preference(key: CalendarScrollColumnsWidthKey.self, value: geo.size.width)
                             }
+                            .coordinateSpace(name: "calendarGrid")
                             .frame(height: hourHeight * 24)
                         }
                         .background(alignment: .topLeading) {
@@ -492,6 +502,8 @@ public struct TimeGridView: View {
         let isPast = item.occurrence.endAt <= nowReference
         let isMoving = movingEventID == event.id
         let isResizing = resizingEventID == event.id
+        let isResizingTop = isResizing && resizingEdge == .top
+        let isResizingBottom = isResizing && resizingEdge == .bottom
         let isHovered = hoveredEventID == event.id
         let isSelected = selectedEventID == event.id
         let isResizeHovered = hoveredResizeEventID == event.id
@@ -509,13 +521,15 @@ public struct TimeGridView: View {
         let baseY = CGFloat(item.startHour) * hourHeight + 1
         let baseHeight = max(22, CGFloat(item.endHour - item.startHour) * hourHeight - 2)
 
-        // Compute snapped live display range during drag/resize for instant visual feedback
+        // Compute snapped live display range & frame during drag / top-resize / bottom-resize
         let snappedResizeMinutes = isResizing
             ? Int(((Double(resizeDeltaY) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
             : 0
-        let displayedHeight = isResizing
-            ? max(22, baseHeight + resizeDeltaY)
-            : baseHeight
+        let clampedTopDelta = isResizingTop ? min(baseHeight - 22, resizeDeltaY) : 0
+        let displayedY = baseY + (isMoving ? moveOffset.height : clampedTopDelta)
+        let displayedHeight = isResizingTop
+            ? max(22, baseHeight - clampedTopDelta)
+            : (isResizingBottom ? max(22, baseHeight + resizeDeltaY) : baseHeight)
 
         let displayedStart: Date
         let displayedEnd: Date
@@ -526,7 +540,10 @@ public struct TimeGridView: View {
             let shifted = cal.date(byAdding: .day, value: dayShift, to: item.occurrence.startAt) ?? item.occurrence.startAt
             displayedStart = cal.date(byAdding: .minute, value: minuteShift, to: shifted) ?? item.occurrence.startAt
             displayedEnd = displayedStart.addingTimeInterval(duration)
-        } else if isResizing {
+        } else if isResizingTop {
+            displayedEnd = item.occurrence.endAt
+            displayedStart = min(displayedEnd.addingTimeInterval(-900), item.occurrence.startAt.addingTimeInterval(TimeInterval(snappedResizeMinutes * 60)))
+        } else if isResizingBottom {
             displayedStart = item.occurrence.startAt
             displayedEnd = max(displayedStart.addingTimeInterval(900), item.occurrence.endAt.addingTimeInterval(TimeInterval(snappedResizeMinutes * 60)))
         } else {
@@ -538,10 +555,10 @@ public struct TimeGridView: View {
         let trimmedLocation = event.location.trimmingCharacters(in: .whitespacesAndNewlines)
         let borderColor: Color = (isMoving || isResizing)
             ? Color.white.opacity(0.92)
-            : (isSelected ? inkColor.opacity(0.85) : (isHovered ? Color.white.opacity(0.55) : panelBg))
+            : (isSelected ? inkColor.opacity(0.85) : (isHovered ? inkColor.opacity(0.35) : panelBg))
         let borderWidth: CGFloat = (isMoving || isResizing || isSelected) ? 1.5 : 1
 
-        return ZStack(alignment: .bottom) {
+        return ZStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 1.5) {
                 HStack(spacing: 4) {
                     if let linkedTask {
@@ -550,9 +567,10 @@ public struct TimeGridView: View {
                         } label: {
                             Image(systemName: linkedTask.isCompleted ? "checkmark.circle.fill" : "circle")
                                 .font(.system(size: 10, weight: .semibold))
-                                .foregroundStyle(inkColor.opacity(0.92))
+                                .foregroundStyle(inkColor.opacity(0.9))
                         }
                         .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
                     }
 
                     Text(event.title)
@@ -565,14 +583,14 @@ public struct TimeGridView: View {
                 if displayedHeight >= 32 {
                     Text(compactTimeRange(start: displayedStart, end: displayedEnd))
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(inkColor.opacity(0.88))
+                        .foregroundStyle(inkColor.opacity(0.82))
                         .lineLimit(1)
                 }
 
                 if displayedHeight >= 48 && !trimmedLocation.isEmpty {
                     Text(trimmedLocation)
                         .font(.system(size: 10, weight: .regular))
-                        .foregroundStyle(inkColor.opacity(0.82))
+                        .foregroundStyle(inkColor.opacity(0.75))
                         .lineLimit(1)
                 }
 
@@ -584,7 +602,7 @@ public struct TimeGridView: View {
             .background(
                 RoundedRectangle(cornerRadius: 5)
                     .fill(baseFill)
-                    .brightness(isHovered && !isMoving && !isResizing ? (colorScheme == .dark ? 0.06 : -0.04) : 0)
+                    .brightness(isHovered && !isMoving && !isResizing ? (colorScheme == .dark ? 0.05 : -0.04) : 0)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 5)
@@ -592,13 +610,14 @@ public struct TimeGridView: View {
             )
             .shadow(
                 color: Color.black.opacity(
-                    isMoving || isResizing ? (colorScheme == .dark ? 0.42 : 0.22)
+                    isMoving || isResizing ? (colorScheme == .dark ? 0.45 : 0.22)
                         : (isSelected ? 0.16 : (isHovered ? 0.12 : 0.0))
                 ),
                 radius: isMoving || isResizing ? 10 : (isSelected ? 5 : 3),
                 y: isMoving || isResizing ? 4 : 1.5
             )
             .contentShape(Rectangle())
+            .harborCursor(isMoving ? .closedHand : .pointingHand)
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.12)) {
                     hoveredEventID = hovering ? event.id : (hoveredEventID == event.id ? nil : hoveredEventID)
@@ -631,8 +650,8 @@ public struct TimeGridView: View {
                     store.deleteEvent(id: event.id)
                 }
             }
-            .gesture(
-                DragGesture(minimumDistance: 4)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("calendarGrid"))
                     .onChanged { value in
                         if movingEventID != event.id {
                             movingEventID = event.id
@@ -659,64 +678,102 @@ public struct TimeGridView: View {
                     }
             )
 
-            // Responsive bottom resize handle with subtle grip pill on hover/drag
-            ZStack {
-                Color.clear
-                Capsule()
-                    .fill(inkColor.opacity(isResizing ? 0.85 : 0.6))
-                    .frame(width: 24, height: 2.5)
-                    .opacity(isHovered || isResizeHovered || isResizing ? 1 : 0)
-                    .padding(.bottom, 2.5)
-            }
-            .frame(height: 8)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                withAnimation(.easeOut(duration: 0.1)) {
+            // Responsive TOP resize handle
+            VStack(spacing: 0) {
+                ZStack {
+                    Color.clear
+                    Capsule()
+                        .fill(inkColor.opacity(isResizingTop ? 0.85 : 0.55))
+                        .frame(width: 24, height: 2.5)
+                        .opacity(isHovered || isResizeHovered || isResizingTop ? 1 : 0)
+                        .padding(.top, 2)
+                }
+                .frame(height: 7)
+                .contentShape(Rectangle())
+                .harborCursor(.resizeUpDown)
+                .onHover { hovering in
                     hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
                 }
-                #if os(macOS)
-                if hovering {
-                    NSCursor.resizeUpDown.set()
-                } else {
-                    NSCursor.arrow.set()
-                }
-                #endif
-            }
-            .gesture(
-                DragGesture(minimumDistance: 2)
-                    .onChanged { value in
-                        if resizingEventID != event.id {
-                            resizingEventID = event.id
-                            selectedEventID = event.id
-                        }
-                        resizeDeltaY = value.translation.height
-                        let deltaMinutes = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
-                        if lastResizeSnapMinute != deltaMinutes {
-                            if lastResizeSnapMinute != nil {
-                                HarborTheme.performSnapHaptic()
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
+                        .onChanged { value in
+                            if resizingEventID != event.id || resizingEdge != .top {
+                                resizingEventID = event.id
+                                resizingEdge = .top
+                                selectedEventID = event.id
                             }
-                            lastResizeSnapMinute = deltaMinutes
+                            resizeDeltaY = value.translation.height
+                            let deltaMinutes = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                            if lastResizeSnapMinute != deltaMinutes {
+                                if lastResizeSnapMinute != nil {
+                                    HarborTheme.performSnapHaptic()
+                                }
+                                lastResizeSnapMinute = deltaMinutes
+                            }
                         }
-                    }
-                    .onEnded { value in
-                        withAnimation(.spring(duration: 0.18, bounce: 0.1)) {
-                            resizeEvent(event, deltaY: value.translation.height)
-                            resizingEventID = nil
-                            resizeDeltaY = 0
-                            lastResizeSnapMinute = nil
+                        .onEnded { value in
+                            withAnimation(.spring(duration: 0.18, bounce: 0.1)) {
+                                resizeEventTop(event, deltaY: value.translation.height)
+                                resizingEventID = nil
+                                resizeDeltaY = 0
+                                lastResizeSnapMinute = nil
+                            }
                         }
-                    }
-            )
+                )
+
+                Spacer(minLength: 0)
+
+                // Responsive BOTTOM resize handle
+                ZStack {
+                    Color.clear
+                    Capsule()
+                        .fill(inkColor.opacity(isResizingBottom ? 0.85 : 0.55))
+                        .frame(width: 24, height: 2.5)
+                        .opacity(isHovered || isResizeHovered || isResizingBottom ? 1 : 0)
+                        .padding(.bottom, 2)
+                }
+                .frame(height: 7)
+                .contentShape(Rectangle())
+                .harborCursor(.resizeUpDown)
+                .onHover { hovering in
+                    hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
+                }
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
+                        .onChanged { value in
+                            if resizingEventID != event.id || resizingEdge != .bottom {
+                                resizingEventID = event.id
+                                resizingEdge = .bottom
+                                selectedEventID = event.id
+                            }
+                            resizeDeltaY = value.translation.height
+                            let deltaMinutes = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                            if lastResizeSnapMinute != deltaMinutes {
+                                if lastResizeSnapMinute != nil {
+                                    HarborTheme.performSnapHaptic()
+                                }
+                                lastResizeSnapMinute = deltaMinutes
+                            }
+                        }
+                        .onEnded { value in
+                            withAnimation(.spring(duration: 0.18, bounce: 0.1)) {
+                                resizeEvent(event, deltaY: value.translation.height)
+                                resizingEventID = nil
+                                resizeDeltaY = 0
+                                lastResizeSnapMinute = nil
+                            }
+                        }
+                )
+            }
         }
         .scaleEffect(isMoving ? 1.015 : 1.0)
         .frame(width: max(30, cascade.width), height: displayedHeight)
         .offset(
             x: 2 + cascade.x + (isMoving ? moveOffset.width : 0),
-            y: baseY + (isMoving ? moveOffset.height : 0)
+            y: displayedY
         )
         .zIndex(isMoving || isResizing ? 16 : (isSelected ? 11 : (isHovered ? 10 : Double(2 + item.column))))
         .animation(.easeOut(duration: 0.12), value: isHovered)
-        .animation(.easeOut(duration: 0.12), value: isMoving)
     }
 
     private func previewTile(
@@ -741,7 +798,7 @@ public struct TimeGridView: View {
             if pending.kind == .event {
                 Text(compactTimeRange(start: pending.startAt, end: pending.endAt))
                     .font(.system(size: 10, weight: .medium).monospacedDigit())
-                    .foregroundStyle(inkColor.opacity(0.88))
+                    .foregroundStyle(inkColor.opacity(0.84))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -752,10 +809,38 @@ public struct TimeGridView: View {
         .background(fill, in: RoundedRectangle(cornerRadius: 5))
         .overlay(
             RoundedRectangle(cornerRadius: 5)
-                .strokeBorder(Color.white.opacity(0.88), lineWidth: 1.5)
+                .strokeBorder(inkColor.opacity(0.45), lineWidth: 1.25)
         )
-        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.18), radius: 10, y: 4)
-        .offset(x: 2, y: CGFloat(startHours) * hourHeight + 1)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 10, y: 4)
+        .scaleEffect(isDraggingPending ? 1.015 : 1.0)
+        .offset(x: 2 + draggingPendingOffset.width, y: CGFloat(startHours) * hourHeight + 1 + draggingPendingOffset.height)
+        .harborCursor(isDraggingPending ? .closedHand : .pointingHand)
+        .highPriorityGesture(
+            DragGesture(minimumDistance: 3, coordinateSpace: .named("calendarGrid"))
+                .onChanged { value in
+                    isDraggingPending = true
+                    draggingPendingOffset = value.translation
+                }
+                .onEnded { value in
+                    if var current = pendingCreation {
+                        let dayShift = days.count > 1 ? Int((value.translation.width / max(1, colWidth)).rounded()) : 0
+                        let minuteShift = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                        if let shiftedStart = calendar.date(byAdding: .day, value: dayShift, to: current.startAt),
+                           let finalStart = calendar.date(byAdding: .minute, value: minuteShift, to: shiftedStart) {
+                            let duration = max(900, current.endAt.timeIntervalSince(current.startAt))
+                            current.startAt = finalStart
+                            current.endAt = finalStart.addingTimeInterval(duration)
+                            current.dayIndex = max(0, min(days.count - 1, current.dayIndex + dayShift))
+                            pendingCreation = current
+                            HarborTheme.performSnapHaptic()
+                        }
+                    }
+                    withAnimation(.spring(duration: 0.16, bounce: 0.1)) {
+                        isDraggingPending = false
+                        draggingPendingOffset = .zero
+                    }
+                }
+        )
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .zIndex(15)
     }
@@ -790,6 +875,7 @@ public struct TimeGridView: View {
                 .foregroundStyle(inkColor)
         }
         .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
     }
 
     private func taskPill(_ task: TaskItem, isDeadline: Bool) -> some View {
@@ -812,6 +898,7 @@ public struct TimeGridView: View {
             .background(HarborTheme.controlSurface(colorScheme), in: RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
     }
 
     private func compactTimeRange(start: Date, end: Date) -> String {
@@ -924,6 +1011,15 @@ public struct TimeGridView: View {
         var updated = event
         let proposedEnd = event.endAt.addingTimeInterval(TimeInterval(deltaMinutes * 60))
         updated.endAt = max(event.startAt.addingTimeInterval(900), proposedEnd)
+        store.updateEvent(updated)
+    }
+
+    private func resizeEventTop(_ event: CalendarEvent, deltaY: CGFloat) {
+        let deltaMinutes = Int(((Double(deltaY) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+        guard deltaMinutes != 0 else { return }
+        var updated = event
+        let proposedStart = event.startAt.addingTimeInterval(TimeInterval(deltaMinutes * 60))
+        updated.startAt = min(event.endAt.addingTimeInterval(-900), proposedStart)
         store.updateEvent(updated)
     }
 

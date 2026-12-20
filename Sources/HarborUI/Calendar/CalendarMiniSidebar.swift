@@ -181,6 +181,7 @@ public struct CalendarMiniSidebar: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
                         .contextMenu {
                             Button("Change color…") {
                                 colorPopoverCategoryID = cat.id

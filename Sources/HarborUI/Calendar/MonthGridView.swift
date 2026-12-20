@@ -98,6 +98,7 @@ public struct MonthGridView: View {
                                         .background(fill, in: RoundedRectangle(cornerRadius: 4))
                                 }
                                 .buttonStyle(.plain)
+                                .harborCursor(.pointingHand)
                             }
 
                             if dayEvents.count > 3 {
