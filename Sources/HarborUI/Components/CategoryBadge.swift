@@ -219,28 +219,34 @@ public struct CategoryColorPopover: View {
     }
 }
 
-/// Reusable modal for creating a shared category anywhere (with presets, custom color wheel, hex input, and live preview).
+/// Reusable modal for creating or editing a shared category anywhere (with presets, custom color wheel, hex input, and live preview).
 public struct NewCategorySheet: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @Bindable public var store: HarborStore
+    public var editing: HarborCategory?
     public var onCreated: ((HarborCategory) -> Void)?
 
-    @State private var name: String = ""
-    @State private var colorHex: String = ColorPreset.defaults[1].hex
-    @State private var hexDraft: String = ColorPreset.defaults[1].hex
+    @State private var name: String
+    @State private var colorHex: String
+    @State private var hexDraft: String
     @FocusState private var nameFocused: Bool
 
-    public init(store: HarborStore, onCreated: ((HarborCategory) -> Void)? = nil) {
+    public init(store: HarborStore, editing: HarborCategory? = nil, onCreated: ((HarborCategory) -> Void)? = nil) {
         self.store = store
+        self.editing = editing
         self.onCreated = onCreated
+        let initialColor = editing?.colorHex ?? ColorPreset.defaults[1].hex
+        self._name = State(initialValue: editing?.name ?? "")
+        self._colorHex = State(initialValue: initialColor)
+        self._hexDraft = State(initialValue: HexColorParser.normalize(initialColor))
     }
 
     public var body: some View {
         let customPreview = liveEventPreviewColor
 
         VStack(alignment: .leading, spacing: 16) {
-            Text("New Category")
+            Text(editing == nil ? "New Category" : "Edit Category")
                 .font(.system(size: 16.5, weight: .semibold))
 
             HarborInputBox(height: 40) {
@@ -248,7 +254,7 @@ public struct NewCategorySheet: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 14.5))
                     .focused($nameFocused)
-                    .onSubmit(create)
+                    .onSubmit(save)
             }
 
             VStack(alignment: .leading, spacing: 10) {
@@ -297,14 +303,31 @@ public struct NewCategorySheet: View {
                 .fill(HarborTheme.borderSubtle(colorScheme))
                 .frame(height: 1)
 
-            HStack {
+            HStack(spacing: 8) {
+                if let editing {
+                    Button(role: .destructive) {
+                        store.deleteCategory(id: editing.id)
+                        dismiss()
+                    } label: {
+                        Image(systemName: "trash")
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                    .help("Delete category")
+
+                    Button(editing.isArchived ? "Restore" : "Archive") {
+                        store.archiveCategory(id: editing.id, archived: !editing.isArchived)
+                        dismiss()
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                }
+
+                Spacer()
+
                 Button("Cancel") { dismiss() }
                     .buttonStyle(HarborSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
 
-                Spacer()
-
-                Button("Add Category", action: create)
+                Button(editing == nil ? "Add Category" : "Save", action: save)
                     .buttonStyle(HarborPrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
@@ -327,10 +350,15 @@ public struct NewCategorySheet: View {
         return HarborTheme.eventFillColor(for: tempID, in: [tempID: tempCat], colorScheme: colorScheme)
     }
 
-    private func create() {
+    private func save() {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
-        if let created = store.createCategory(name: trimmed, colorHex: HexColorParser.normalize(colorHex)) {
+        let normalized = HexColorParser.normalize(colorHex)
+        if var existing = editing {
+            existing.name = trimmed
+            existing.colorHex = normalized
+            store.updateCategory(existing)
+        } else if let created = store.createCategory(name: trimmed, colorHex: normalized) {
             onCreated?(created)
         }
         dismiss()

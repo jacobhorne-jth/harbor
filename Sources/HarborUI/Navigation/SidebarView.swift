@@ -7,6 +7,11 @@ public struct SidebarView: View {
     @Binding public var selection: HarborSection
     public let onQuickAdd: () -> Void
 
+    @AppStorage("harbor.sidebar.categoriesExpanded") private var categoriesExpanded: Bool = true
+    @State private var colorPopoverCategoryID: UUID? = nil
+    @State private var showingNewCategory: Bool = false
+    @State private var editingCategory: HarborCategory? = nil
+
     public init(
         store: HarborStore,
         selection: Binding<HarborSection>,
@@ -41,6 +46,7 @@ public struct SidebarView: View {
                 .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
             }
             .buttonStyle(.plain)
+            .harborCursor(.pointingHand)
             .padding(.horizontal, 12)
             .padding(.top, 18)
             .padding(.bottom, 18)
@@ -53,7 +59,16 @@ public struct SidebarView: View {
             }
             .padding(.horizontal, 12)
 
-            Spacer()
+            Rectangle()
+                .fill(HarborTheme.borderSubtle(colorScheme))
+                .frame(height: 1)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+
+            // Collapsible Categories dropdown accessible from every screen
+            categoriesSection
+
+            Spacer(minLength: 8)
 
             Rectangle()
                 .fill(HarborTheme.borderSubtle(colorScheme))
@@ -66,6 +81,136 @@ public struct SidebarView: View {
         }
         .frame(width: HarborTheme.sidebarWidth)
         .background(HarborTheme.sidebarBackground(colorScheme))
+        .sheet(isPresented: $showingNewCategory) {
+            NewCategorySheet(store: store)
+        }
+        .sheet(item: $editingCategory) { category in
+            NewCategorySheet(store: store, editing: category)
+        }
+    }
+
+    private var categoriesSection: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        categoriesExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 7) {
+                        Image(systemName: categoriesExpanded ? "chevron.down" : "chevron.right")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 12)
+                        Text("Categories")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                    }
+                    .frame(height: 28)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+
+                Button {
+                    showingNewCategory = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+                .help("New category")
+            }
+            .padding(.horizontal, 14)
+
+            if categoriesExpanded {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        ForEach(store.activeCategories) { category in
+                            HStack(spacing: 8) {
+                                Button {
+                                    colorPopoverCategoryID = category.id
+                                } label: {
+                                    CategoryDot(colorHex: category.colorHex, size: 9)
+                                        .padding(4)
+                                        .contentShape(Circle())
+                                }
+                                .buttonStyle(.plain)
+                                .harborCursor(.pointingHand)
+                                .help("Change color")
+                                .popover(
+                                    isPresented: Binding(
+                                        get: { colorPopoverCategoryID == category.id },
+                                        set: { if !$0 && colorPopoverCategoryID == category.id { colorPopoverCategoryID = nil } }
+                                    ),
+                                    arrowEdge: .trailing
+                                ) {
+                                    CategoryColorPopover(
+                                        colorHex: Binding(
+                                            get: { store.categoriesByID[category.id]?.colorHex ?? category.colorHex },
+                                            set: { newHex in
+                                                var updated = store.categoriesByID[category.id] ?? category
+                                                updated.colorHex = newHex
+                                                store.updateCategory(updated)
+                                            }
+                                        )
+                                    )
+                                }
+
+                                Button {
+                                    editingCategory = category
+                                } label: {
+                                    Text(category.name)
+                                        .font(.system(size: 13.5, weight: .medium))
+                                        .foregroundStyle(.primary.opacity(0.82))
+                                        .lineLimit(1)
+                                    Spacer(minLength: 0)
+                                }
+                                .buttonStyle(.plain)
+                                .harborCursor(.pointingHand)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(height: 30)
+                            .contentShape(Rectangle())
+                            .contextMenu {
+                                Button("Edit…") { editingCategory = category }
+                                Button("Change color…") { colorPopoverCategoryID = category.id }
+                                Button("Archive") { store.archiveCategory(id: category.id, archived: true) }
+                                Divider()
+                                Button("Delete", role: .destructive) { store.deleteCategory(id: category.id) }
+                            }
+                        }
+
+                        Button {
+                            showingNewCategory = true
+                        } label: {
+                            HStack(spacing: 9) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .frame(width: 17)
+                                Text("New category")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                            }
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 14)
+                            .frame(height: 28)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
+                    }
+                    .padding(.vertical, 2)
+                }
+                .frame(maxHeight: 240)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
     }
 
     private func navRow(_ section: HarborSection) -> some View {

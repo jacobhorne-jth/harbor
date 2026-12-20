@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 35 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 36 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -49,6 +49,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
 - Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
 - Fixed a 99% CPU launch hang caused by `TimelineView(.periodic)` inside `MenuBarExtra`'s `label:` triggering a synchronous `MenuBarExtraController.updateButton` layout loop on macOS 27.2; replaced it with a lightweight `1s` `.task` ticker and plain monospaced timer text.
+- Added collapsible **`Categories`** dropdown section in `SidebarView` (persisted expanded state, `+` quick create, clickable color dot opening `CategoryColorPopover`, row click opening `NewCategorySheet` in edit mode with rename/color/archive/delete, and right-click context menu).
 - Added reusable `NewCategorySheet` (8 presets, custom macOS `ColorPicker`, `#HEX` field, and live calendar-tile preview), wired to a `+` button on `Categories` in `CalendarMiniSidebar` and a `New category…` option in `QuickEventPopover`.
 - Added historical habit editing: `< >` / `Today` period navigation in `HabitsView` to browse past weeks/months, plus right-click **`Edit entry…`** (`HabitDayEditorSheet`) for setting exact values, `Done` / `Rest / Skip` / `Slipped`, notes, or clearing any day, and explicit `Mark Missed` for avoidance habits; verified via unit test that backfilling missed past days immediately restores streaks and live completion rates.
 
