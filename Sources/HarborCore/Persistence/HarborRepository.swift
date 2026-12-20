@@ -33,7 +33,7 @@ public final class HarborRepository {
 
     public func fetchCategories() throws -> [HarborCategory] {
         try database.query("""
-            SELECT id, name, color_hex, sort_order, is_archived, created_at
+            SELECT id, name, color_hex, sort_order, is_archived, created_at, updated_at
             FROM categories
             ORDER BY sort_order ASC, name COLLATE NOCASE ASC;
         """) { row in
@@ -43,27 +43,30 @@ public final class HarborRepository {
                 colorHex: row.string(2) ?? "#64748B",
                 sortOrder: row.int(3) ?? 0,
                 isArchived: row.bool(4),
-                createdAt: row.date(5) ?? Date()
+                createdAt: row.date(5) ?? Date(),
+                updatedAt: row.date(6)
             )
         }
     }
 
     public func saveCategory(_ category: HarborCategory) throws {
         try database.run("""
-            INSERT INTO categories (id, name, color_hex, sort_order, is_archived, created_at)
-            VALUES (?, ?, ?, ?, ?, ?)
+            INSERT INTO categories (id, name, color_hex, sort_order, is_archived, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
                 color_hex = excluded.color_hex,
                 sort_order = excluded.sort_order,
-                is_archived = excluded.is_archived;
+                is_archived = excluded.is_archived,
+                updated_at = excluded.updated_at;
         """, bindings: [
             .uuid(category.id),
             .text(category.name),
             .text(HexColorParser.normalize(category.colorHex)),
             .integer(Int64(category.sortOrder)),
             .bool(category.isArchived),
-            .date(category.createdAt)
+            .date(category.createdAt),
+            .date(category.updatedAt)
         ])
     }
 
@@ -73,6 +76,7 @@ public final class HarborRepository {
             try database.run("UPDATE calendar_events SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("UPDATE time_blocks SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("DELETE FROM categories WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "category", recordID: id)
         }
     }
 
@@ -80,7 +84,7 @@ public final class HarborRepository {
 
     public func fetchLabels() throws -> [HarborLabel] {
         try database.query("""
-            SELECT id, name, color_hex, created_at
+            SELECT id, name, color_hex, created_at, updated_at
             FROM labels
             ORDER BY name COLLATE NOCASE ASC;
         """) { row in
@@ -88,23 +92,26 @@ public final class HarborRepository {
                 id: row.uuid(0) ?? UUID(),
                 name: row.string(1) ?? "",
                 colorHex: row.string(2) ?? "#64748B",
-                createdAt: row.date(3) ?? Date()
+                createdAt: row.date(3) ?? Date(),
+                updatedAt: row.date(4)
             )
         }
     }
 
     public func saveLabel(_ label: HarborLabel) throws {
         try database.run("""
-            INSERT INTO labels (id, name, color_hex, created_at)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO labels (id, name, color_hex, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 name = excluded.name,
-                color_hex = excluded.color_hex;
+                color_hex = excluded.color_hex,
+                updated_at = excluded.updated_at;
         """, bindings: [
             .uuid(label.id),
             .text(label.name),
             .text(HexColorParser.normalize(label.colorHex)),
-            .date(label.createdAt)
+            .date(label.createdAt),
+            .date(label.updatedAt)
         ])
     }
 
@@ -126,6 +133,7 @@ public final class HarborRepository {
                 try saveTimeBlock(block)
             }
             try database.run("DELETE FROM labels WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "label", recordID: id)
         }
     }
 
@@ -212,7 +220,10 @@ public final class HarborRepository {
     }
 
     public func deleteTaskPermanently(id: UUID) throws {
-        try database.run("DELETE FROM tasks WHERE id = ?;", bindings: [.uuid(id)])
+        try database.transaction {
+            try database.run("DELETE FROM tasks WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "task", recordID: id)
+        }
     }
 
     // MARK: - Task Completion Records
@@ -331,7 +342,10 @@ public final class HarborRepository {
     }
 
     public func deleteEvent(id: UUID) throws {
-        try database.run("DELETE FROM calendar_events WHERE id = ?;", bindings: [.uuid(id)])
+        try database.transaction {
+            try database.run("DELETE FROM calendar_events WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "calendar_event", recordID: id)
+        }
     }
 
     // MARK: - Time Blocks
@@ -397,7 +411,45 @@ public final class HarborRepository {
     }
 
     public func deleteTimeBlock(id: UUID) throws {
-        try database.run("DELETE FROM time_blocks WHERE id = ?;", bindings: [.uuid(id)])
+        try database.transaction {
+            try database.run("DELETE FROM time_blocks WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "time_block", recordID: id)
+        }
+    }
+
+    // MARK: - Sync Tombstones
+
+    public func fetchTombstones() throws -> [SyncTombstone] {
+        try database.query("""
+            SELECT entity_type, record_id, deleted_at
+            FROM sync_tombstones
+            ORDER BY deleted_at DESC;
+        """) { row in
+            SyncTombstone(
+                entityType: row.string(0) ?? "",
+                recordID: row.uuid(1) ?? UUID(),
+                deletedAt: row.date(2) ?? Date()
+            )
+        }
+    }
+
+    private func recordTombstone(entityType: String, recordID: UUID, deletedAt: Date = Date()) throws {
+        try database.run("""
+            INSERT INTO sync_tombstones (entity_type, record_id, deleted_at)
+            VALUES (?, ?, ?)
+            ON CONFLICT(entity_type, record_id) DO UPDATE SET deleted_at = excluded.deleted_at;
+        """, bindings: [
+            .text(entityType),
+            .uuid(recordID),
+            .date(deletedAt)
+        ])
+    }
+
+    public func clearTombstone(entityType: String, recordID: UUID) throws {
+        try database.run(
+            "DELETE FROM sync_tombstones WHERE entity_type = ? AND record_id = ?;",
+            bindings: [.text(entityType), .uuid(recordID)]
+        )
     }
 
     // MARK: - Settings

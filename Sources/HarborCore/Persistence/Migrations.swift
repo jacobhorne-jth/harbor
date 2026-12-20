@@ -7,7 +7,7 @@ public struct SchemaMigration: Sendable {
 }
 
 public enum DatabaseMigrations {
-    public static let currentVersion = 1
+    public static let currentVersion = 2
 
     public static let all: [SchemaMigration] = [
         SchemaMigration(
@@ -120,6 +120,35 @@ public enum DatabaseMigrations {
                     key TEXT PRIMARY KEY NOT NULL,
                     value_json TEXT NOT NULL
                 );
+                """
+            ]
+        ),
+        SchemaMigration(
+            version: 2,
+            name: "sync_metadata_and_tombstones",
+            statements: [
+                """
+                ALTER TABLE categories ADD COLUMN updated_at REAL NOT NULL DEFAULT 0;
+                """,
+                """
+                UPDATE categories SET updated_at = created_at WHERE updated_at = 0;
+                """,
+                """
+                ALTER TABLE labels ADD COLUMN updated_at REAL NOT NULL DEFAULT 0;
+                """,
+                """
+                UPDATE labels SET updated_at = created_at WHERE updated_at = 0;
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS sync_tombstones (
+                    entity_type TEXT NOT NULL,
+                    record_id TEXT NOT NULL,
+                    deleted_at REAL NOT NULL,
+                    PRIMARY KEY (entity_type, record_id)
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_sync_tombstones_deleted_at ON sync_tombstones(deleted_at);
                 """
             ]
         )

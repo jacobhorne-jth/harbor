@@ -82,6 +82,24 @@ struct HarborStoreTests {
         #expect(decoded["categories"] != nil)
         #expect(decoded["tasks"] != nil)
     }
+
+    @Test func undoClearsTombstoneForDeletedEvent() throws {
+        let repo = try HarborRepository.openInMemory()
+        let store = HarborStore(repository: repo)
+        let event = store.createEvent(
+            title: "Sync",
+            startAt: date(2026, 12, 19, hour: 10),
+            endAt: date(2026, 12, 19, hour: 11)
+        )!
+
+        store.deleteEvent(id: event.id)
+        #expect(store.events.isEmpty)
+        #expect(try repo.fetchTombstones().contains { $0.entityType == "calendar_event" && $0.recordID == event.id })
+
+        store.undo()
+        #expect(store.events.count == 1)
+        #expect(try repo.fetchTombstones().isEmpty)
+    }
 }
 
 private struct AnyCodableMarker: Decodable {

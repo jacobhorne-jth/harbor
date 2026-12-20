@@ -84,15 +84,16 @@ Cross-device sync (macOS, iOS, widgets) is a foundational single-user requiremen
 
 ## Data Models & Schema (V1)
 
-Schema versioning lives in `Sources/HarborCore/Persistence/Migrations.swift` using `schema_migrations` (`v1` applied; `v2` planned when adding `updated_at` to `categories`/`labels` and `sync_tombstones` for cross-device sync).
+Schema versioning lives in `Sources/HarborCore/Persistence/Migrations.swift` using `schema_migrations` (`v2` current).
 
-- `categories` — `id`, `name`, `color_hex`, `sort_order`, `is_archived`, `created_at`
-- `labels` — `id`, `name`, `color_hex`, `created_at`
+- `categories` — `id`, `name`, `color_hex`, `sort_order`, `is_archived`, `created_at`, `updated_at`
+- `labels` — `id`, `name`, `color_hex`, `created_at`, `updated_at`
 - `tasks` — `id`, `title`, `notes`, `list_type`, `category_id`, `label_ids_json`, `scheduled_date`, `scheduled_has_time`, `due_date`, `due_has_time`, `recurrence_json`, `priority`, `subtasks_json`, `sort_order`, `completed_at`, `deleted_at`, `created_at`, `updated_at`
 - `task_completion_records` — `id`, `task_id`, `task_title`, `category_id`, `completed_at`
 - `calendar_events` — `id`, `title`, `notes`, `location`, `start_at`, `end_at`, `is_all_day`, `category_id`, `label_ids_json`, `recurrence_json`, `reminder_minutes`, `linked_task_id`, `external_source`, `external_id`, `external_updated_at`, `created_at`, `updated_at`
 - `time_blocks` — `id`, `activity_name`, `notes`, `category_id`, `label_ids_json`, `started_at`, `ended_at`, `adjusted_duration_seconds`, `linked_task_id`, `linked_event_id`, `created_at`, `updated_at`
 - `settings` — `key`, `value_json`
+- `sync_tombstones` — `entity_type`, `record_id`, `deleted_at` (tracks hard deletions for future cross-device sync propagation; cleared automatically on undo)
 
 ## Design System
 

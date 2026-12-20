@@ -87,5 +87,42 @@ struct PersistenceTests {
         #expect(try repo.fetchTasks()[0].categoryID == nil)
         #expect(try repo.fetchEvents()[0].categoryID == nil)
         #expect(try repo.fetchTimeBlocks()[0].categoryID == nil)
+
+        let tombstones = try repo.fetchTombstones()
+        #expect(tombstones.count == 1)
+        #expect(tombstones[0].entityType == "category")
+        #expect(tombstones[0].recordID == cat.id)
+    }
+
+    @Test func migratesFromV1ToV2AndBackfillsUpdatedAt() throws {
+        let db = try SQLiteDatabase(path: ":memory:")
+        try db.execute("""
+            CREATE TABLE schema_migrations (
+                version INTEGER PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                applied_at REAL NOT NULL
+            );
+        """)
+        let v1 = DatabaseMigrations.all.first { $0.version == 1 }!
+        for stmt in v1.statements {
+            try db.execute(stmt)
+        }
+        try db.run(
+            "INSERT INTO schema_migrations (version, name, applied_at) VALUES (1, 'initial_schema', ?);",
+            bindings: [.date(Date(timeIntervalSince1970: 1_760_000_000))]
+        )
+        let catID = UUID()
+        let createdAt = Date(timeIntervalSince1970: 1_760_000_123)
+        try db.run(
+            "INSERT INTO categories (id, name, color_hex, sort_order, is_archived, created_at) VALUES (?, 'Work', '#3B82F6', 0, 0, ?);",
+            bindings: [.uuid(catID), .date(createdAt)]
+        )
+
+        let repo = try HarborRepository(database: db)
+        #expect(try DatabaseMigrations.appliedVersion(in: db) == 2)
+        let categories = try repo.fetchCategories()
+        #expect(categories.count == 1)
+        #expect(categories[0].updatedAt == createdAt)
+        #expect(try repo.fetchTombstones().isEmpty)
     }
 }

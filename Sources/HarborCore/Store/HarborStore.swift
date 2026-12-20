@@ -124,17 +124,21 @@ public final class HarborStore {
     }
 
     public func updateCategory(_ category: HarborCategory) {
+        var copy = category
+        copy.updatedAt = Date()
         persist {
-            try repository.saveCategory(category)
+            try repository.saveCategory(copy)
             categories = try repository.fetchCategories()
         }
     }
 
     public func reorderCategories(_ ordered: [HarborCategory]) {
         persist {
+            let now = Date()
             for (index, item) in ordered.enumerated() {
                 var copy = item
                 copy.sortOrder = index
+                copy.updatedAt = now
                 try repository.saveCategory(copy)
             }
             categories = try repository.fetchCategories()
@@ -176,8 +180,10 @@ public final class HarborStore {
     }
 
     public func updateLabel(_ label: HarborLabel) {
+        var copy = label
+        copy.updatedAt = Date()
         persist {
-            try repository.saveLabel(label)
+            try repository.saveLabel(copy)
             labels = try repository.fetchLabels()
         }
     }
@@ -610,11 +616,13 @@ public final class HarborStore {
         case .restoreEvent(let event):
             persist {
                 try repository.saveEvent(event)
+                try repository.clearTombstone(entityType: "calendar_event", recordID: event.id)
                 events = try repository.fetchEvents()
             }
         case .restoreTimeBlock(let block):
             persist {
                 try repository.saveTimeBlock(block)
+                try repository.clearTombstone(entityType: "time_block", recordID: block.id)
                 timeBlocks = try repository.fetchTimeBlocks()
             }
         }
