@@ -26,6 +26,8 @@ public final class HarborStore {
     public private(set) var timeBlocks: [TimeBlock] = []
     public private(set) var habits: [Habit] = []
     public private(set) var habitEntries: [HabitEntry] = []
+    public private(set) var shoppingItems: [ShoppingItem] = []
+    public private(set) var wishListItems: [WishListItem] = []
     public var settings: AppSettings = .default
 
     public var lastError: String?
@@ -53,6 +55,8 @@ public final class HarborStore {
             timeBlocks = try repository.fetchTimeBlocks()
             habits = try repository.fetchHabits()
             habitEntries = try repository.fetchHabitEntries()
+            shoppingItems = try repository.fetchShoppingItems()
+            wishListItems = try repository.fetchWishListItems()
             settings = try repository.fetchSettings()
             lastError = nil
         } catch {
@@ -172,6 +176,8 @@ public final class HarborStore {
             events = try repository.fetchEvents()
             timeBlocks = try repository.fetchTimeBlocks()
             habits = try repository.fetchHabits()
+            shoppingItems = try repository.fetchShoppingItems()
+            wishListItems = try repository.fetchWishListItems()
             if settings.hiddenCategoryIDs.contains(id) {
                 settings.hiddenCategoryIDs.removeAll { $0 == id }
                 try repository.saveSettings(settings)
@@ -786,6 +792,137 @@ public final class HarborStore {
         habitEntries.filter { $0.habitID == habitID }
     }
 
+    // MARK: - Shopping List
+
+    public var activeShoppingItems: [ShoppingItem] {
+        shoppingItems.filter { !$0.isPurchased }
+    }
+
+    public var purchasedShoppingItems: [ShoppingItem] {
+        shoppingItems.filter(\.isPurchased)
+    }
+
+    public var shoppingListNames: [String] {
+        let names = Set(shoppingItems.map(\.listName))
+        return names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    @discardableResult
+    public func createShoppingItem(
+        name: String,
+        quantity: String = "",
+        storeName: String = "",
+        listName: String = "Shopping",
+        categoryID: UUID? = nil
+    ) -> ShoppingItem? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let item = ShoppingItem(
+            name: trimmed,
+            quantity: quantity.trimmingCharacters(in: .whitespacesAndNewlines),
+            storeName: storeName.trimmingCharacters(in: .whitespacesAndNewlines),
+            listName: listName,
+            categoryID: categoryID
+        )
+        persist {
+            try repository.saveShoppingItem(item)
+            shoppingItems = try repository.fetchShoppingItems()
+        }
+        return item
+    }
+
+    public func updateShoppingItem(_ item: ShoppingItem) {
+        var copy = item
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveShoppingItem(copy)
+            shoppingItems = try repository.fetchShoppingItems()
+        }
+    }
+
+    public func toggleShoppingItemPurchased(id: UUID, now: Date = Date()) {
+        guard var item = shoppingItems.first(where: { $0.id == id }) else { return }
+        item.purchasedAt = item.isPurchased ? nil : now
+        updateShoppingItem(item)
+    }
+
+    /// Re-adds a previously purchased item as a fresh active entry while keeping purchase history intact.
+    @discardableResult
+    public func reAddShoppingItem(from historyItem: ShoppingItem) -> ShoppingItem? {
+        createShoppingItem(
+            name: historyItem.name,
+            quantity: historyItem.quantity,
+            storeName: historyItem.storeName,
+            listName: historyItem.listName,
+            categoryID: historyItem.categoryID
+        )
+    }
+
+    public func deleteShoppingItem(id: UUID) {
+        persist {
+            try repository.deleteShoppingItem(id: id)
+            shoppingItems = try repository.fetchShoppingItems()
+        }
+    }
+
+    // MARK: - Wish List
+
+    public var activeWishListItems: [WishListItem] {
+        wishListItems.filter { !$0.isPurchased }
+    }
+
+    public var purchasedWishListItems: [WishListItem] {
+        wishListItems.filter(\.isPurchased)
+    }
+
+    @discardableResult
+    public func createWishListItem(
+        name: String,
+        urlString: String = "",
+        price: Double? = nil,
+        notes: String = "",
+        priority: TaskPriority = .none,
+        categoryID: UUID? = nil
+    ) -> WishListItem? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let item = WishListItem(
+            name: trimmed,
+            urlString: urlString.trimmingCharacters(in: .whitespacesAndNewlines),
+            price: price,
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+            priority: priority,
+            categoryID: categoryID
+        )
+        persist {
+            try repository.saveWishListItem(item)
+            wishListItems = try repository.fetchWishListItems()
+        }
+        return item
+    }
+
+    public func updateWishListItem(_ item: WishListItem) {
+        var copy = item
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveWishListItem(copy)
+            wishListItems = try repository.fetchWishListItems()
+        }
+    }
+
+    public func toggleWishListItemPurchased(id: UUID, now: Date = Date()) {
+        guard var item = wishListItems.first(where: { $0.id == id }) else { return }
+        item.purchasedAt = item.isPurchased ? nil : now
+        updateWishListItem(item)
+    }
+
+    public func deleteWishListItem(id: UUID) {
+        persist {
+            try repository.deleteWishListItem(id: id)
+            wishListItems = try repository.fetchWishListItems()
+        }
+    }
+
     // MARK: - Export
 
     public func exportJSONData() throws -> Data {
@@ -800,6 +937,8 @@ public final class HarborStore {
             timeBlocks: timeBlocks,
             habits: habits,
             habitEntries: habitEntries,
+            shoppingItems: shoppingItems,
+            wishListItems: wishListItems,
             settings: settings
         )
         return try ExportService.encodeJSON(bundle)

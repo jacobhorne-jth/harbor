@@ -6,6 +6,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
     case tasks
     case habits
     case timeBlocks
+    case lists
     case settings
 
     public var id: String { rawValue }
@@ -17,6 +18,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
         case .tasks: return "Tasks"
         case .habits: return "Habits"
         case .timeBlocks: return "Time Blocks"
+        case .lists: return "Lists"
         case .settings: return "Settings"
         }
     }
@@ -28,6 +30,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
         case .tasks: return "checkmark.circle"
         case .habits: return "flame"
         case .timeBlocks: return "clock"
+        case .lists: return "bag"
         case .settings: return "gearshape"
         }
     }

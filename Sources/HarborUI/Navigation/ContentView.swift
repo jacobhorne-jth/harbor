@@ -182,6 +182,8 @@ public struct ContentView: View {
             HabitsView(store: store, nowReference: nowReference)
         case .timeBlocks:
             TimeBlocksView(store: store, initialDate: nowReference ?? Date(), nowReference: nowReference)
+        case .lists:
+            ListsView(store: store)
         case .settings:
             SettingsView(store: store)
         }

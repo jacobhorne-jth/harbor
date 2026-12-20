@@ -76,6 +76,8 @@ public final class HarborRepository {
             try database.run("UPDATE calendar_events SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("UPDATE time_blocks SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("UPDATE habits SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
+            try database.run("UPDATE shopping_items SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
+            try database.run("UPDATE wish_list_items SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("DELETE FROM categories WHERE id = ?;", bindings: [.uuid(id)])
             try recordTombstone(entityType: "category", recordID: id)
         }
@@ -533,6 +535,126 @@ public final class HarborRepository {
         try database.transaction {
             try database.run("DELETE FROM habit_entries WHERE id = ?;", bindings: [.uuid(id)])
             try recordTombstone(entityType: "habit_entry", recordID: id)
+        }
+    }
+
+    // MARK: - Shopping Items
+
+    public func fetchShoppingItems() throws -> [ShoppingItem] {
+        try database.query("""
+            SELECT id, name, quantity, store_name, list_name, category_id,
+                   purchased_at, created_at, updated_at
+            FROM shopping_items
+            ORDER BY COALESCE(purchased_at, 0) DESC, created_at ASC;
+        """) { row in
+            ShoppingItem(
+                id: row.uuid(0) ?? UUID(),
+                name: row.string(1) ?? "",
+                quantity: row.string(2) ?? "",
+                storeName: row.string(3) ?? "",
+                listName: row.string(4) ?? "Shopping",
+                categoryID: row.uuid(5),
+                purchasedAt: row.date(6),
+                createdAt: row.date(7) ?? Date(),
+                updatedAt: row.date(8)
+            )
+        }
+    }
+
+    public func saveShoppingItem(_ item: ShoppingItem) throws {
+        try database.run("""
+            INSERT INTO shopping_items (
+                id, name, quantity, store_name, list_name, category_id,
+                purchased_at, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                quantity = excluded.quantity,
+                store_name = excluded.store_name,
+                list_name = excluded.list_name,
+                category_id = excluded.category_id,
+                purchased_at = excluded.purchased_at,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(item.id),
+            .text(item.name),
+            .text(item.quantity),
+            .text(item.storeName),
+            .text(item.listName),
+            .uuid(item.categoryID),
+            .date(item.purchasedAt),
+            .date(item.createdAt),
+            .date(item.updatedAt)
+        ])
+    }
+
+    public func deleteShoppingItem(id: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM shopping_items WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "shopping_item", recordID: id)
+        }
+    }
+
+    // MARK: - Wish List Items
+
+    public func fetchWishListItems() throws -> [WishListItem] {
+        try database.query("""
+            SELECT id, name, url_string, price, notes, priority, category_id,
+                   purchased_at, created_at, updated_at
+            FROM wish_list_items
+            ORDER BY COALESCE(purchased_at, 0) DESC, priority DESC, created_at DESC;
+        """) { row in
+            WishListItem(
+                id: row.uuid(0) ?? UUID(),
+                name: row.string(1) ?? "",
+                urlString: row.string(2) ?? "",
+                price: row.double(3),
+                notes: row.string(4) ?? "",
+                priority: TaskPriority(rawValue: row.int(5) ?? 0) ?? .none,
+                categoryID: row.uuid(6),
+                purchasedAt: row.date(7),
+                createdAt: row.date(8) ?? Date(),
+                updatedAt: row.date(9)
+            )
+        }
+    }
+
+    public func saveWishListItem(_ item: WishListItem) throws {
+        let priceValue: SQLiteValue = item.price.map(SQLiteValue.real) ?? .null
+        try database.run("""
+            INSERT INTO wish_list_items (
+                id, name, url_string, price, notes, priority, category_id,
+                purchased_at, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                url_string = excluded.url_string,
+                price = excluded.price,
+                notes = excluded.notes,
+                priority = excluded.priority,
+                category_id = excluded.category_id,
+                purchased_at = excluded.purchased_at,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(item.id),
+            .text(item.name),
+            .text(item.urlString),
+            priceValue,
+            .text(item.notes),
+            .integer(Int64(item.priority.rawValue)),
+            .uuid(item.categoryID),
+            .date(item.purchasedAt),
+            .date(item.createdAt),
+            .date(item.updatedAt)
+        ])
+    }
+
+    public func deleteWishListItem(id: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM wish_list_items WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "wish_list_item", recordID: id)
         }
     }
 

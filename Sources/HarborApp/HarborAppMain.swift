@@ -82,6 +82,11 @@ struct HarborApp: App {
                 }
                 .keyboardShortcut("5", modifiers: [.command])
 
+                Button("Lists") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.lists)
+                }
+                .keyboardShortcut("6", modifiers: [.command])
+
                 Divider()
 
                 Button("Settings") {

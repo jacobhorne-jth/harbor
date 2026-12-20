@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v3` (including `habits` and `habit_entries`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 33 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 35 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -40,6 +40,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
+- Implemented `Lists` module containing **Shopping List** (multi-list filter pills, zero-friction entry, optional quantity/store/category, purchase history with one-click `Re-add`) and **Wish List** (clickable links, optional price/priority/notes/category, recoverable purchased list), backed by schema `v4` (`shopping_items`, `wish_list_items`, sync tombstones, JSON export), sidebar `⌘6`, and unit tests.
 - Upgraded calendar event visual quality and tactility: full vibrant solid category fills (`HarborTheme.eventFillColor`), automatic WCAG-contrasting text (`HarborTheme.contrastingInk`), tasteful sapphire default accent for uncategorized events (`#3B6FD4`), solid subtle dimming for past events, event-styled draft creation tiles, hover/selection/pressed lift states, snapped dashed drop ghost with live time readout during drags, responsive bottom resize handle pill with `resizeUpDown` cursor, subtle macOS alignment haptics on 15-minute snaps, smooth popover/mode transitions, and enriched realistic week snapshots (including 3-way overlaps and uncategorized events).
 - Implemented `Habits` module (schema `v3` `habits` + `habit_entries`, `HabitAnalytics` with streak/rest-day/avoidance/weekly-frequency logic, `HabitsView` with 7/14/30-day colorful green/yellow/red matrix, `HabitEditorSheet`, sidebar `⌘4`, JSON export, and unit tests), including proportional amber fill bars with ratio labels (`4/8`, `5/8`) on partial squares, `Mark Done` context-menu action, live `value/target` subtitles, and softly faded `30D` percentages.
 - Balanced `TodayView`'s right column by stacking a compact interactive `Habits` panel beneath `Schedule` when active habits exist (hiding it when none exist).
@@ -53,6 +54,6 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
-- `swift test` passed 33/33 tests across 8 suites.
+- `swift test` passed 35/35 tests across 9 suites.
 - Inspected updated Light/Dark snapshots for Calendar (Week, Month, Popover).
 - Rebuilt and ad-hoc signed `build/Harbor.app` with `Assets/AppIcon.icns`.

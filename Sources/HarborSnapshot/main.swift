@@ -322,6 +322,17 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
         }
     }
 
+    // Sample shopping & wish list items (:memory: only)
+    let milk = store.createShoppingItem(name: "Oat milk", quantity: "2", storeName: "Trader Joe's", listName: "Groceries", categoryID: personal.id)!
+    _ = store.createShoppingItem(name: "Greek yogurt", listName: "Groceries", categoryID: health.id)
+    _ = store.createShoppingItem(name: "AAA batteries", quantity: "1 pack", storeName: "Target", listName: "Household")
+    store.toggleShoppingItemPurchased(id: milk.id)
+    _ = store.createShoppingItem(name: "Fresh berries", quantity: "2 lb", storeName: "Trader Joe's", listName: "Groceries", categoryID: health.id)
+
+    _ = store.createWishListItem(name: "Keychron K3 Max", urlString: "https://keychron.com", price: 94, notes: "Brown switches", priority: .high, categoryID: work.id)
+    _ = store.createWishListItem(name: "Espresso grinder", price: 249, priority: .medium, categoryID: personal.id)
+    _ = store.createWishListItem(name: "Standing desk mat", price: 68, categoryID: health.id)
+
     return store
 }
 
@@ -386,6 +397,7 @@ private func mainAsync() throws {
         ("calendar-month", .calendar, .month),
         ("calendar-agenda", .calendar, .agenda),
         ("timeblocks", .timeBlocks, nil),
+        ("lists-shopping", .lists, nil),
         ("settings", .settings, nil)
     ]
 
@@ -468,6 +480,15 @@ private func mainAsync() throws {
         .environment(\.colorScheme, swiftScheme)
         let url = outputDir.appendingPathComponent("calendar-popover-\(schemeLabel).png")
         try renderPNG(view: popoverView, size: size, appearance: nsAppearance, outputURL: url)
+        print("Wrote \(url.path)")
+    }
+
+    // Wish List tab snapshots
+    for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
+        let wishRoot = ListsView(store: store, initialTab: .wishList)
+            .environment(\.colorScheme, swiftScheme)
+        let url = outputDir.appendingPathComponent("lists-wishlist-\(schemeLabel).png")
+        try renderPNG(view: wishRoot, size: size, appearance: nsAppearance, outputURL: url)
         print("Wrote \(url.path)")
     }
 

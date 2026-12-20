@@ -11,6 +11,8 @@ public struct HarborExportBundle: Codable, Sendable {
     public let timeBlocks: [TimeBlock]
     public let habits: [Habit]
     public let habitEntries: [HabitEntry]
+    public let shoppingItems: [ShoppingItem]
+    public let wishListItems: [WishListItem]
     public let settings: AppSettings
 
     public init(
@@ -24,6 +26,8 @@ public struct HarborExportBundle: Codable, Sendable {
         timeBlocks: [TimeBlock],
         habits: [Habit] = [],
         habitEntries: [HabitEntry] = [],
+        shoppingItems: [ShoppingItem] = [],
+        wishListItems: [WishListItem] = [],
         settings: AppSettings
     ) {
         self.exportedAt = exportedAt
@@ -36,6 +40,8 @@ public struct HarborExportBundle: Codable, Sendable {
         self.timeBlocks = timeBlocks
         self.habits = habits
         self.habitEntries = habitEntries
+        self.shoppingItems = shoppingItems
+        self.wishListItems = wishListItems
         self.settings = settings
     }
 }

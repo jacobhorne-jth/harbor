@@ -7,7 +7,7 @@ public struct SchemaMigration: Sendable {
 }
 
 public enum DatabaseMigrations {
-    public static let currentVersion = 3
+    public static let currentVersion = 4
 
     public static let all: [SchemaMigration] = [
         SchemaMigration(
@@ -189,6 +189,45 @@ public enum DatabaseMigrations {
                 """,
                 """
                 CREATE INDEX IF NOT EXISTS idx_habit_entries_habit_day ON habit_entries(habit_id, day_key);
+                """
+            ]
+        ),
+        SchemaMigration(
+            version: 4,
+            name: "shopping_and_wish_list",
+            statements: [
+                """
+                CREATE TABLE IF NOT EXISTS shopping_items (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    quantity TEXT NOT NULL DEFAULT '',
+                    store_name TEXT NOT NULL DEFAULT '',
+                    list_name TEXT NOT NULL DEFAULT 'Shopping',
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    purchased_at REAL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_shopping_items_status ON shopping_items(purchased_at, list_name);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS wish_list_items (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    url_string TEXT NOT NULL DEFAULT '',
+                    price REAL,
+                    notes TEXT NOT NULL DEFAULT '',
+                    priority INTEGER NOT NULL DEFAULT 0,
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    purchased_at REAL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_wish_list_items_status ON wish_list_items(purchased_at, priority);
                 """
             ]
         )
