@@ -7,6 +7,7 @@ public struct TaskRowView: View {
     public let labelsByID: [UUID: HarborLabel]
     public var showListTag: Bool = false
     public var isCompact: Bool = false
+    public var hideTodayLabel: Bool = false
     public var hasLinkedEvent: Bool = false
     public var nowReference: Date = Date()
     public let onToggleComplete: () -> Void
@@ -27,6 +28,7 @@ public struct TaskRowView: View {
         labelsByID: [UUID: HarborLabel] = [:],
         showListTag: Bool = false,
         isCompact: Bool = false,
+        hideTodayLabel: Bool = false,
         hasLinkedEvent: Bool = false,
         nowReference: Date = Date(),
         onToggleComplete: @escaping () -> Void,
@@ -44,6 +46,7 @@ public struct TaskRowView: View {
         self.labelsByID = labelsByID
         self.showListTag = showListTag
         self.isCompact = isCompact
+        self.hideTodayLabel = hideTodayLabel
         self.hasLinkedEvent = hasLinkedEvent
         self.nowReference = nowReference
         self.onToggleComplete = onToggleComplete
@@ -111,12 +114,12 @@ public struct TaskRowView: View {
 
                 if hasMetadataRow {
                     HStack(spacing: 12) {
-                        if let scheduled = task.scheduledDate {
+                        if let scheduled = task.scheduledDate, let text = scheduledDisplayText(scheduled) {
                             let isPast = !task.isCompleted && Calendar.current.startOfDay(for: scheduled) < Calendar.current.startOfDay(for: nowReference)
                             HStack(spacing: 4) {
                                 Image(systemName: "calendar")
                                     .font(.system(size: 11))
-                                Text(HarborTheme.shortDateLabel(scheduled, hasTime: task.scheduledHasTime, reference: nowReference))
+                                Text(text)
                                     .font(.system(size: 12.5))
                             }
                             .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
@@ -127,7 +130,7 @@ public struct TaskRowView: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "flag")
                                     .font(.system(size: 11))
-                                Text(HarborTheme.shortDateLabel(due, hasTime: task.dueHasTime, reference: nowReference))
+                                Text(dueDisplayText(due))
                                     .font(.system(size: 12.5))
                             }
                             .foregroundStyle(isOverdue ? HarborTheme.overdueColor : HarborTheme.warningColor)
@@ -263,11 +266,26 @@ public struct TaskRowView: View {
     }
 
     private var hasMetadataRow: Bool {
-        task.scheduledDate != nil
+        let hasVisibleScheduled = task.scheduledDate.flatMap { scheduledDisplayText($0) } != nil
+        return hasVisibleScheduled
             || task.dueDate != nil
             || task.categoryID != nil
             || (showListTag && task.listType == .wantToDo)
             || (!isCompact && !task.labelIDs.isEmpty)
+    }
+
+    private func scheduledDisplayText(_ date: Date) -> String? {
+        if hideTodayLabel && Calendar.current.isDate(date, inSameDayAs: nowReference) {
+            return task.scheduledHasTime ? HarborTheme.timeFormatter.string(from: date) : nil
+        }
+        return HarborTheme.shortDateLabel(date, hasTime: task.scheduledHasTime, reference: nowReference)
+    }
+
+    private func dueDisplayText(_ date: Date) -> String {
+        if hideTodayLabel && Calendar.current.isDate(date, inSameDayAs: nowReference) {
+            return task.dueHasTime ? HarborTheme.timeFormatter.string(from: date) : "Due"
+        }
+        return HarborTheme.shortDateLabel(date, hasTime: task.dueHasTime, reference: nowReference)
     }
 
     private var checkboxBorderColor: Color {

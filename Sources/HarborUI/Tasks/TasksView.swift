@@ -266,6 +266,7 @@ public struct TasksView: View {
                                     categoriesByID: store.categoriesByID,
                                     labelsByID: store.labelsByID,
                                     showListTag: showListTag,
+                                    hideTodayLabel: selectedFilter == .today,
                                     hasLinkedEvent: linkedTaskIDs.contains(task.id),
                                     onToggleComplete: {
                                         store.toggleTaskCompletion(id: task.id)

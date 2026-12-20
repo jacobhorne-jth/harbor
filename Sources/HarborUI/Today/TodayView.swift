@@ -368,6 +368,7 @@ public struct TodayView: View {
             categoriesByID: store.categoriesByID,
             labelsByID: store.labelsByID,
             isCompact: true,
+            hideTodayLabel: true,
             hasLinkedEvent: isScheduledEvent,
             nowReference: now,
             onToggleComplete: {
