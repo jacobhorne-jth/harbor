@@ -275,6 +275,35 @@ private func mainAsync() throws {
         print("Wrote \(url.path)")
     }
 
+    // Today overflow snapshot (18 tasks + 14 events to verify internal panel scrolling)
+    let overflowStore = try seedDemoStore(now: now)
+    let workCat = overflowStore.activeCategories.first { $0.name == "Work" }?.id
+    let todayStart = cal.startOfDay(for: now)
+    for i in 1...14 {
+        _ = overflowStore.createTask(
+            title: "Follow-up task \(i)",
+            listType: .haveToDo,
+            categoryID: workCat,
+            scheduledDate: todayStart
+        )
+    }
+    for i in 0..<8 {
+        let s = cal.date(bySettingHour: 8 + i, minute: 15, second: 0, of: todayStart) ?? todayStart
+        _ = overflowStore.createEvent(
+            title: "Check-in \(i + 1)",
+            startAt: s,
+            endAt: s.addingTimeInterval(1800),
+            categoryID: workCat
+        )
+    }
+    for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
+        let root = ContentView(store: overflowStore, initialSection: .today, nowReference: now)
+            .environment(\.colorScheme, swiftScheme)
+        let url = outputDir.appendingPathComponent("today-overflow-\(schemeLabel).png")
+        try renderPNG(view: root, size: size, appearance: nsAppearance, outputURL: url)
+        print("Wrote \(url.path)")
+    }
+
     // Wide desktop framing check (populated Today)
     let wideRoot = ContentView(store: store, initialSection: .today, nowReference: now)
         .environment(\.colorScheme, .light)

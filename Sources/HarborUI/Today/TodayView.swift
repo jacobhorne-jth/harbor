@@ -40,53 +40,86 @@ public struct TodayView: View {
             now: now
         )
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                header(now: now)
+        GeometryReader { outerGeo in
+            let isWide = outerGeo.size.width >= 760
+            if isWide {
+                VStack(alignment: .leading, spacing: 18) {
+                    header(now: now)
 
-                if let activeBlock = store.activeTimeBlock {
-                    ActiveTimeBlockBar(
-                        block: activeBlock,
-                        categoriesByID: store.categoriesByID,
-                        nowOverride: nowReference,
-                        onStop: {
-                            if let stopped = store.stopActiveTimeBlock(at: nowReference ?? Date()) {
-                                onEditTimeBlock(stopped)
+                    if let activeBlock = store.activeTimeBlock {
+                        ActiveTimeBlockBar(
+                            block: activeBlock,
+                            categoriesByID: store.categoriesByID,
+                            nowOverride: nowReference,
+                            onStop: {
+                                if let stopped = store.stopActiveTimeBlock(at: nowReference ?? Date()) {
+                                    onEditTimeBlock(stopped)
+                                }
+                            },
+                            onEdit: {
+                                onEditTimeBlock(activeBlock)
                             }
-                        },
-                        onEdit: {
-                            onEditTimeBlock(activeBlock)
-                        }
-                    )
-                }
+                        )
+                    }
 
-                if let upNext = snapshot.upNext {
-                    upNextStrip(upNext)
-                }
+                    if let upNext = snapshot.upNext {
+                        upNextStrip(upNext)
+                    }
 
-                GeometryReader { geo in
-                    let isWide = geo.size.width >= 680
-                    if isWide {
+                    GeometryReader { panelsGeo in
+                        let colWidth = panelsGeo.size.width
                         HStack(alignment: .top, spacing: 20) {
-                            tasksPanel(snapshot: snapshot, now: now)
-                                .frame(width: (geo.size.width - 20) * 0.58, alignment: .topLeading)
+                            tasksPanel(snapshot: snapshot, now: now, scrollsInternally: true)
+                                .frame(width: (colWidth - 20) * 0.58, alignment: .topLeading)
+                                .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
 
-                            schedulePanel(snapshot: snapshot, now: now)
-                                .frame(width: (geo.size.width - 20) * 0.42, alignment: .topLeading)
-                        }
-                    } else {
-                        VStack(alignment: .leading, spacing: 20) {
-                            tasksPanel(snapshot: snapshot, now: now)
-                            schedulePanel(snapshot: snapshot, now: now)
+                            schedulePanel(snapshot: snapshot, now: now, scrollsInternally: true)
+                                .frame(width: (colWidth - 20) * 0.42, alignment: .topLeading)
+                                .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
                         }
                     }
+                    .frame(maxHeight: .infinity)
                 }
-                .frame(minHeight: 520)
+                .padding(.horizontal, 32)
+                .padding(.top, 28)
+                .padding(.bottom, 24)
+                .frame(maxWidth: HarborTheme.contentMaxWidth, maxHeight: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        header(now: now)
+
+                        if let activeBlock = store.activeTimeBlock {
+                            ActiveTimeBlockBar(
+                                block: activeBlock,
+                                categoriesByID: store.categoriesByID,
+                                nowOverride: nowReference,
+                                onStop: {
+                                    if let stopped = store.stopActiveTimeBlock(at: nowReference ?? Date()) {
+                                        onEditTimeBlock(stopped)
+                                    }
+                                },
+                                onEdit: {
+                                    onEditTimeBlock(activeBlock)
+                                }
+                            )
+                        }
+
+                        if let upNext = snapshot.upNext {
+                            upNextStrip(upNext)
+                        }
+
+                        VStack(alignment: .leading, spacing: 20) {
+                            tasksPanel(snapshot: snapshot, now: now, scrollsInternally: false)
+                            schedulePanel(snapshot: snapshot, now: now, scrollsInternally: false)
+                        }
+                    }
+                    .padding(.horizontal, 24)
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                }
             }
-            .padding(.horizontal, 32)
-            .padding(.vertical, 28)
-            .frame(maxWidth: HarborTheme.contentMaxWidth, alignment: .leading)
-            .frame(maxWidth: .infinity, alignment: .center)
         }
         .background(HarborTheme.canvasBackground(colorScheme))
         .sheet(item: $editingTask) { task in
@@ -172,7 +205,7 @@ public struct TodayView: View {
 
     // MARK: - Tasks Panel
 
-    private func tasksPanel(snapshot: TodaySnapshot, now: Date) -> some View {
+    private func tasksPanel(snapshot: TodaySnapshot, now: Date, scrollsInternally: Bool) -> some View {
         let totalCount = snapshot.overdueTasks.count + snapshot.todayTasks.count
 
         return HarborPanel(
@@ -189,54 +222,15 @@ public struct TodayView: View {
                         title: "No tasks for today"
                     )
                     .frame(minHeight: 196)
+                } else if scrollsInternally {
+                    ViewThatFits(in: .vertical) {
+                        taskRowsContent(snapshot: snapshot, now: now)
+                        ScrollView(showsIndicators: true) {
+                            taskRowsContent(snapshot: snapshot, now: now)
+                        }
+                    }
                 } else {
-                    if !snapshot.overdueTasks.isEmpty {
-                        HStack(spacing: 7) {
-                            Image(systemName: "exclamationmark.circle")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(HarborTheme.overdueColor)
-                            Text("Overdue")
-                                .font(.system(size: 12.5, weight: .semibold))
-                                .foregroundStyle(HarborTheme.overdueColor)
-                            Text("\(snapshot.overdueTasks.count)")
-                                .font(.system(size: 12, weight: .medium).monospacedDigit())
-                                .foregroundStyle(HarborTheme.overdueColor.opacity(0.85))
-                            Spacer()
-                        }
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 8)
-                        .background(HarborTheme.overdueColor.opacity(colorScheme == .dark ? 0.10 : 0.055))
-
-                        Rectangle()
-                            .fill(HarborTheme.borderSubtle(colorScheme))
-                            .frame(height: 1)
-
-                        ForEach(Array(snapshot.overdueTasks.enumerated()), id: \.element.id) { idx, task in
-                            todayTaskRow(task, now: now)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 2)
-
-                            if idx < snapshot.overdueTasks.count - 1 || !snapshot.todayTasks.isEmpty {
-                                Rectangle()
-                                    .fill(HarborTheme.borderSubtle(colorScheme))
-                                    .frame(height: 1)
-                                    .padding(.leading, 50)
-                            }
-                        }
-                    }
-
-                    ForEach(Array(snapshot.todayTasks.enumerated()), id: \.element.id) { idx, task in
-                        todayTaskRow(task, now: now)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 2)
-
-                        if idx < snapshot.todayTasks.count - 1 {
-                            Rectangle()
-                                .fill(HarborTheme.borderSubtle(colorScheme))
-                                .frame(height: 1)
-                                .padding(.leading, 50)
-                        }
-                    }
+                    taskRowsContent(snapshot: snapshot, now: now)
                 }
 
                 // Anchored inline task creation bar
@@ -264,6 +258,59 @@ public struct TodayView: View {
                 .padding(.horizontal, 18)
                 .frame(height: 48)
                 .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.7))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func taskRowsContent(snapshot: TodaySnapshot, now: Date) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !snapshot.overdueTasks.isEmpty {
+                HStack(spacing: 7) {
+                    Image(systemName: "exclamationmark.circle")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(HarborTheme.overdueColor)
+                    Text("Overdue")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(HarborTheme.overdueColor)
+                    Text("\(snapshot.overdueTasks.count)")
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
+                        .foregroundStyle(HarborTheme.overdueColor.opacity(0.85))
+                    Spacer()
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 8)
+                .background(HarborTheme.overdueColor.opacity(colorScheme == .dark ? 0.10 : 0.055))
+
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+
+                ForEach(Array(snapshot.overdueTasks.enumerated()), id: \.element.id) { idx, task in
+                    todayTaskRow(task, now: now)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 2)
+
+                    if idx < snapshot.overdueTasks.count - 1 || !snapshot.todayTasks.isEmpty {
+                        Rectangle()
+                            .fill(HarborTheme.borderSubtle(colorScheme))
+                            .frame(height: 1)
+                            .padding(.leading, 50)
+                    }
+                }
+            }
+
+            ForEach(Array(snapshot.todayTasks.enumerated()), id: \.element.id) { idx, task in
+                todayTaskRow(task, now: now)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 2)
+
+                if idx < snapshot.todayTasks.count - 1 {
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
+                        .padding(.leading, 50)
+                }
             }
         }
     }
@@ -317,7 +364,7 @@ public struct TodayView: View {
 
     // MARK: - Schedule Panel
 
-    private func schedulePanel(snapshot: TodaySnapshot, now: Date) -> some View {
+    private func schedulePanel(snapshot: TodaySnapshot, now: Date, scrollsInternally: Bool) -> some View {
         let allDayItems = snapshot.agenda.filter { $0.occurrence.event.isAllDay }
         let timedItems = snapshot.agenda.filter { !$0.occurrence.event.isAllDay }
 
@@ -336,37 +383,48 @@ public struct TodayView: View {
                     action: { openNewEvent(now: now) }
                 )
                 .frame(minHeight: 245)
+            } else if scrollsInternally {
+                ViewThatFits(in: .vertical) {
+                    agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
+                    ScrollView(showsIndicators: true) {
+                        agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
+                    }
+                }
             } else {
+                agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
+            }
+        }
+    }
+
+    private func agendaRowsContent(allDayItems: [AgendaItem], timedItems: [AgendaItem]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !allDayItems.isEmpty {
                 VStack(alignment: .leading, spacing: 0) {
-                    if !allDayItems.isEmpty {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(allDayItems.enumerated()), id: \.element.id) { idx, item in
-                                agendaRow(item)
-                                if idx < allDayItems.count - 1 {
-                                    Rectangle()
-                                        .fill(HarborTheme.borderSubtle(colorScheme))
-                                        .frame(height: 1)
-                                }
-                            }
-                        }
-                        .background(HarborTheme.controlSurface(colorScheme).opacity(0.65))
-
-                        if !timedItems.isEmpty {
-                            Rectangle()
-                                .fill(HarborTheme.borderSubtle(colorScheme))
-                                .frame(height: 1)
-                        }
-                    }
-
-                    ForEach(Array(timedItems.enumerated()), id: \.element.id) { idx, item in
+                    ForEach(Array(allDayItems.enumerated()), id: \.element.id) { idx, item in
                         agendaRow(item)
-                        if idx < timedItems.count - 1 {
+                        if idx < allDayItems.count - 1 {
                             Rectangle()
                                 .fill(HarborTheme.borderSubtle(colorScheme))
                                 .frame(height: 1)
-                                .padding(.leading, 94)
                         }
                     }
+                }
+                .background(HarborTheme.controlSurface(colorScheme).opacity(0.65))
+
+                if !timedItems.isEmpty {
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
+                }
+            }
+
+            ForEach(Array(timedItems.enumerated()), id: \.element.id) { idx, item in
+                agendaRow(item)
+                if idx < timedItems.count - 1 {
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
+                        .padding(.leading, 94)
                 }
             }
         }

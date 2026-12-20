@@ -40,11 +40,11 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Fixed a crash when dismissing `QuickEventPopover` by replacing force-unwrapped `Binding($pendingCreation)` with a safe non-force-unwrapping binding.
-- Fixed calendar column and hour alignment by locking Day Header, All-Day strip, and scrollable grid widths via preference keys (accounting for macOS scrollbars).
-- Drew full-height vertical column borders across the All-Day/Tasks strip and capped collapsed rows at 2 items with a `+N more` / `Show less` toggle.
-- Fixed `7 AM` top clipping by switching `ScrollViewReader` anchors to unique string IDs positioned slightly above each target hour line.
-- Adjusted `hourHeight` (`54pt`), day header proportions, mini-sidebar width/header wrapping (`December 2026` on one line), app sidebar width (`200pt`), and default window size (`1440×860`) for a less compressed layout.
+- Replaced `TodayView`'s fixed `minHeight: 520` `GeometryReader` wrapper with viewport-bounded panels using `ViewThatFits` + internal `ScrollView` so both `Tasks` and `Schedule` hug short lists tightly while scrolling smoothly with pinned headers and `+ Add a task...` footer on long lists (stacking in a single vertical `ScrollView` on narrow widths).
+- Added `today-overflow-light.png` and `today-overflow-dark.png` snapshot renders (18 tasks, 15 events) to `HarborSnapshot`.
+- Switched `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` background to high-contrast warm off-white (`#F2F1EC`) with soft drop shadow and dead-centered cabinet artwork `(512.0, 512.5)` to pop edge-to-edge on the dark Dock.
+- Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
+- Removed the `PT` timezone abbreviation label from the calendar week header gutter.
 
 ## Verification
 
