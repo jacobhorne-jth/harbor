@@ -10,6 +10,7 @@ public enum QuickAddMode: String, CaseIterable, Identifiable {
 }
 
 public struct QuickAddSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     @Environment(\.dismiss) private var dismiss
 
@@ -48,14 +49,12 @@ public struct QuickAddSheet: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Picker("", selection: $mode) {
-                ForEach(QuickAddMode.allCases) { item in
-                    Text(item.rawValue).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
+        VStack(alignment: .leading, spacing: 18) {
+            HarborSegmentedControl(
+                options: QuickAddMode.allCases,
+                selection: $mode,
+                title: { $0.rawValue }
+            )
 
             switch mode {
             case .task:
@@ -66,12 +65,15 @@ public struct QuickAddSheet: View {
                 timeBlockForm
             }
 
-            Divider().opacity(0.6)
+            Rectangle()
+                .fill(HarborTheme.borderSubtle(colorScheme))
+                .frame(height: 1)
 
             HStack {
                 Button("Cancel") {
                     dismiss()
                 }
+                .buttonStyle(HarborSecondaryButtonStyle())
                 .keyboardShortcut(.cancelAction)
 
                 Spacer()
@@ -79,52 +81,52 @@ public struct QuickAddSheet: View {
                 Button(primaryActionTitle) {
                     submit()
                 }
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
                 .disabled(!canSubmit)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .padding(24)
+        .frame(width: 520)
+        .background(HarborTheme.panelBackground(colorScheme))
         .onAppear {
             titleFocused = true
         }
     }
 
     private var taskForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Task title (e.g. Review notes tomorrow)", text: $title)
-                .textFieldStyle(.plain)
-                .font(.body)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
-                .focused($titleFocused)
+        VStack(alignment: .leading, spacing: 14) {
+            HarborInputBox(height: 46) {
+                TextField("Task title (e.g. Review notes tomorrow)", text: $title)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15.5, weight: .medium))
+                    .focused($titleFocused)
+            }
 
             let parsed = NaturalDateParser.parse(title)
             if parsed.scheduledDate != nil || parsed.recurrence != nil {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     if let date = parsed.scheduledDate {
                         Label(HarborTheme.shortDateLabel(date, hasTime: parsed.scheduledHasTime), systemImage: "calendar")
-                            .font(.caption)
-                            .foregroundStyle(Color.accentColor)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(HarborTheme.subtleAccent)
                     }
                     if let recurrence = parsed.recurrence {
                         Label(recurrence.shortLabel, systemImage: "repeat")
-                            .font(.caption)
+                            .font(.system(size: 12.5))
                             .foregroundStyle(.secondary)
                     }
                 }
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Picker("List", selection: $listType) {
                     ForEach(TaskListType.allCases) { list in
                         Text(list.displayName).tag(list)
                     }
                 }
                 .labelsHidden()
-                .frame(width: 120)
+                .controlSize(.large)
 
                 categoryPicker
 
@@ -134,30 +136,31 @@ public struct QuickAddSheet: View {
                     }
                 }
                 .labelsHidden()
-                .frame(width: 96)
+                .controlSize(.large)
             }
         }
     }
 
     private var eventForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Event title", text: $title)
-                .textFieldStyle(.plain)
-                .font(.body)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
-                .focused($titleFocused)
+        VStack(alignment: .leading, spacing: 14) {
+            HarborInputBox(height: 46) {
+                TextField("Event title", text: $title)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15.5, weight: .medium))
+                    .focused($titleFocused)
+            }
 
             Toggle("All day", isOn: $isAllDay)
-                .font(.callout)
+                .font(.system(size: 14))
 
             HStack(spacing: 12) {
                 DatePicker("Start", selection: $eventStart, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
                     .labelsHidden()
+                    .controlSize(.large)
                 Text("–").foregroundStyle(.secondary)
                 DatePicker("End", selection: $eventEnd, displayedComponents: isAllDay ? [.date] : [.date, .hourAndMinute])
                     .labelsHidden()
+                    .controlSize(.large)
             }
             .onChange(of: eventStart) { _, newStart in
                 if eventEnd <= newStart {
@@ -165,7 +168,7 @@ public struct QuickAddSheet: View {
                 }
             }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 categoryPicker
                 Spacer()
                 if !activeTasks.isEmpty {
@@ -176,23 +179,23 @@ public struct QuickAddSheet: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(maxWidth: 190)
+                    .controlSize(.large)
+                    .frame(maxWidth: 220)
                 }
             }
         }
     }
 
     private var timeBlockForm: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            TextField("Activity name (optional)", text: $activityName)
-                .textFieldStyle(.plain)
-                .font(.body)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 8)
-                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
-                .focused($titleFocused)
+        VStack(alignment: .leading, spacing: 14) {
+            HarborInputBox(height: 46) {
+                TextField("Activity name (optional)", text: $activityName)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 15.5, weight: .medium))
+                    .focused($titleFocused)
+            }
 
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 categoryPicker
                 Spacer()
                 if !activeTasks.isEmpty {
@@ -203,7 +206,8 @@ public struct QuickAddSheet: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(maxWidth: 190)
+                    .controlSize(.large)
+                    .frame(maxWidth: 220)
                 }
             }
         }
@@ -213,14 +217,12 @@ public struct QuickAddSheet: View {
         Picker("Category", selection: $selectedCategoryID) {
             Text("No category").tag(Optional<UUID>.none)
             ForEach(store.activeCategories) { category in
-                HStack {
-                    Text(category.name)
-                }
-                .tag(Optional(category.id))
+                Text(category.name).tag(Optional(category.id))
             }
         }
         .labelsHidden()
-        .frame(maxWidth: 160)
+        .controlSize(.large)
+        .frame(maxWidth: 180)
     }
 
     private var activeTasks: [TaskItem] {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Structured rectangular container with a subtle header band, hairline separator,
-/// crisp low-contrast border, and modest architectural corner radius.
+/// Structured rectangular container with a header band, hairline separator,
+/// crisp low-contrast border, and comfortable desktop typography.
 public struct HarborPanel<Trailing: View, Content: View>: View {
     @Environment(\.colorScheme) private var colorScheme
 
@@ -24,18 +24,18 @@ public struct HarborPanel<Trailing: View, Content: View>: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.primary.opacity(0.88))
-                    .tracking(0.1)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.primary)
+                    .tracking(-0.1)
 
                 if let count, count > 0 {
                     Text("\(count)")
-                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2)
                         .background(
                             HarborTheme.controlSurface(colorScheme),
                             in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
@@ -50,7 +50,7 @@ public struct HarborPanel<Trailing: View, Content: View>: View {
 
                 trailing
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, 18)
             .frame(height: HarborTheme.panelHeaderHeight)
             .background(HarborTheme.panelHeaderBackground(colorScheme))
 
@@ -94,19 +94,19 @@ public struct HarborStripPanel<Content: View>: View {
             if let accentColor {
                 Rectangle()
                     .fill(accentColor)
-                    .frame(width: 3)
+                    .frame(width: 4)
             }
 
             content
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(
             Group {
                 if tintedBackground, let accentColor {
                     HarborTheme.panelBackground(colorScheme)
-                        .overlay(accentColor.opacity(colorScheme == .dark ? 0.08 : 0.045))
+                        .overlay(accentColor.opacity(colorScheme == .dark ? 0.10 : 0.055))
                 } else {
                     HarborTheme.panelBackground(colorScheme)
                 }
@@ -116,7 +116,7 @@ public struct HarborStripPanel<Content: View>: View {
         .overlay(
             shape.strokeBorder(
                 tintedBackground && accentColor != nil
-                    ? accentColor!.opacity(colorScheme == .dark ? 0.30 : 0.24)
+                    ? accentColor!.opacity(colorScheme == .dark ? 0.34 : 0.28)
                     : HarborTheme.border(colorScheme),
                 lineWidth: 1
             )
@@ -147,50 +147,37 @@ public struct HarborEmptyState: View {
     }
 
     public var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
                     .fill(HarborTheme.controlSurface(colorScheme))
-                    .frame(width: 34, height: 34)
+                    .frame(width: 42, height: 42)
                     .overlay(
                         RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
                             .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
                     )
                 Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .regular))
+                    .font(.system(size: 18, weight: .regular))
                     .foregroundStyle(.secondary)
             }
 
             Text(title)
-                .font(.system(size: 12.5, weight: .medium))
+                .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(.secondary)
 
             if let actionTitle, let action {
                 Button(actionTitle, action: action)
-                    .buttonStyle(.plain)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.primary.opacity(0.82))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(
-                        HarborTheme.controlSurface(colorScheme),
-                        in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-                            .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
-                    )
+                    .buttonStyle(HarborSecondaryButtonStyle())
             }
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 32)
-        .padding(.horizontal, 20)
+        .padding(.vertical, 36)
+        .padding(.horizontal, 24)
     }
 }
 
-/// Subtle panel header link/action styled consistently across modules.
+/// Subtle panel header action link.
 public struct HarborPanelAction: View {
-    @Environment(\.colorScheme) private var colorScheme
     public let title: String
     public var systemImage: String? = nil
     public let action: () -> Void
@@ -203,19 +190,151 @@ public struct HarborPanelAction: View {
 
     public var body: some View {
         Button(action: action) {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Text(title)
                 if let systemImage {
                     Image(systemName: systemImage)
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                 }
             }
-            .font(.system(size: 11.5, weight: .medium))
+            .font(.system(size: 13, weight: .medium))
             .foregroundStyle(.secondary)
             .padding(.horizontal, 6)
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Custom Harbor Controls (non-stock macOS appearance)
+
+public struct HarborPrimaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    public init() {}
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
+            .padding(.horizontal, 15)
+            .frame(height: HarborTheme.controlHeight)
+            .background(
+                HarborTheme.inkPrimary(colorScheme)
+                    .opacity(isEnabled ? (configuration.isPressed ? 0.82 : 1.0) : 0.35),
+                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+            )
+    }
+}
+
+public struct HarborSecondaryButtonStyle: ButtonStyle {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isEnabled) private var isEnabled
+
+    public var compact: Bool
+
+    public init(compact: Bool = false) {
+        self.compact = compact
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: compact ? 12.5 : 13.5, weight: .medium))
+            .foregroundStyle(.primary.opacity(isEnabled ? 0.9 : 0.4))
+            .padding(.horizontal, compact ? 10 : 14)
+            .frame(height: compact ? 30 : HarborTheme.controlHeight)
+            .background(
+                configuration.isPressed
+                    ? HarborTheme.selectedSurface(colorScheme)
+                    : HarborTheme.panelBackground(colorScheme),
+                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                    .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
+            )
+    }
+}
+
+/// Custom architectural segmented switcher replacing stock macOS segmented pickers.
+public struct HarborSegmentedControl<Option: Identifiable & Hashable>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    public let options: [Option]
+    @Binding public var selection: Option
+    public let title: (Option) -> String
+
+    public init(
+        options: [Option],
+        selection: Binding<Option>,
+        title: @escaping (Option) -> String
+    ) {
+        self.options = options
+        self._selection = selection
+        self.title = title
+    }
+
+    public var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options) { option in
+                let isSelected = selection == option
+                Button {
+                    selection = option
+                } label: {
+                    Text(title(option))
+                        .font(.system(size: 13, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                        .padding(.horizontal, 12)
+                        .frame(height: HarborTheme.controlHeight - 6)
+                        .background(
+                            isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                                .strokeBorder(isSelected ? HarborTheme.border(colorScheme) : Color.clear, lineWidth: 1)
+                        )
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(3)
+        .background(
+            HarborTheme.controlSurface(colorScheme),
+            in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
+        )
+    }
+}
+
+/// Generous recessed text field box used across editors, quick-add, and settings.
+public struct HarborInputBox<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    public var height: CGFloat? = HarborTheme.inputHeight
+    public let content: Content
+
+    public init(height: CGFloat? = HarborTheme.inputHeight, @ViewBuilder content: () -> Content) {
+        self.height = height
+        self.content = content()
+    }
+
+    public var body: some View {
+        content
+            .padding(.horizontal, 12)
+            .padding(.vertical, height == nil ? 10 : 0)
+            .frame(minHeight: height)
+            .background(
+                HarborTheme.panelBackground(colorScheme),
+                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                    .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
+            )
     }
 }

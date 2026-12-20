@@ -38,72 +38,68 @@ public struct ActiveTimeBlockBar: View {
 
     private func content(now: Date) -> some View {
         let category = block.categoryID.flatMap { categoriesByID[$0] }
-        let color = category.map { Color(harborHex: $0.colorHex) } ?? Color.accentColor
+        let color = category.map { Color(harborHex: $0.colorHex) } ?? HarborTheme.subtleAccent
         let elapsed = TimeBlockAnalytics.formatElapsedTimer(block.rawElapsedSeconds(now: now))
         let title = block.displayTitle(categoriesByID: categoriesByID)
 
         return HarborStripPanel(accentColor: color, tintedBackground: true) {
-            HStack(spacing: compact ? 8 : 12) {
+            HStack(spacing: compact ? 10 : 14) {
                 Circle()
                     .fill(color)
-                    .frame(width: 7, height: 7)
+                    .frame(width: 9, height: 9)
 
                 Text(title)
-                    .font(.system(size: compact ? 12.5 : 13, weight: .semibold))
+                    .font(.system(size: compact ? 14 : 15, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 if let category,
                    !block.activityName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !compact {
                     Text(category.name)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 10)
 
                 Text(elapsed)
-                    .font(.system(size: compact ? 12.5 : 13.5, weight: .semibold).monospacedDigit())
+                    .font(.system(size: compact ? 14.5 : 16, weight: .semibold).monospacedDigit())
                     .foregroundStyle(.primary)
 
                 Button(action: onEdit) {
                     Image(systemName: "pencil")
-                        .font(.system(size: 11))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
+                        .frame(width: 30, height: 30)
                         .background(
-                            HarborTheme.controlSurface(colorScheme),
-                            in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                            HarborTheme.panelBackground(colorScheme),
+                            in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
                         )
                         .overlay(
-                            RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
-                                .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
+                            RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                                .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
                         )
                 }
                 .buttonStyle(.plain)
                 .help("Edit active block")
 
                 Button(action: onStop) {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 6) {
                         Image(systemName: "stop.fill")
-                            .font(.system(size: 8.5))
+                            .font(.system(size: 10))
                         if !compact {
                             Text("Stop")
-                                .font(.system(size: 11.5, weight: .semibold))
+                                .font(.system(size: 13, weight: .semibold))
                         }
                     }
-                    .padding(.horizontal, compact ? 8 : 10)
-                    .frame(height: 24)
+                    .padding(.horizontal, compact ? 10 : 13)
+                    .frame(height: 30)
                     .background(
-                        color.opacity(colorScheme == .dark ? 0.22 : 0.14),
-                        in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                        HarborTheme.inkPrimary(colorScheme),
+                        in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
                     )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
-                            .strokeBorder(color.opacity(0.32), lineWidth: 1)
-                    )
-                    .foregroundStyle(color)
+                    .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
                 }
                 .buttonStyle(.plain)
                 .help("Stop time block")

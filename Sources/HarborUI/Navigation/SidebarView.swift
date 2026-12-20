@@ -19,54 +19,73 @@ public struct SidebarView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // App wordmark + quick add
-            HStack(spacing: 8) {
+            // App wordmark
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 4)
+                    .fill(HarborTheme.inkPrimary(colorScheme))
+                    .frame(width: 22, height: 22)
+                    .overlay {
+                        Text("H")
+                            .font(.system(size: 12.5, weight: .bold))
+                            .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
+                    }
+
                 Text("Harbor")
-                    .font(.system(size: 14, weight: .semibold))
-                    .tracking(-0.15)
+                    .font(.system(size: 16.5, weight: .bold))
+                    .tracking(-0.3)
                     .foregroundStyle(.primary)
+
                 Spacer()
-                Button(action: onQuickAdd) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 24, height: 24)
-                        .background(
-                            HarborTheme.panelBackground(colorScheme),
-                            in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-                                .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
-                        )
-                }
-                .buttonStyle(.plain)
-                .help("Quick Add (⌘N)")
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 14)
-            .padding(.bottom, 14)
+            .padding(.horizontal, 16)
+            .padding(.top, 18)
+            .padding(.bottom, 16)
+
+            // Prominent New button
+            Button(action: onQuickAdd) {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 12.5, weight: .bold))
+                    Text("New")
+                        .font(.system(size: 14, weight: .semibold))
+                    Spacer()
+                    Text("⌘N")
+                        .font(.system(size: 11.5, weight: .medium).monospaced())
+                        .opacity(0.65)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .frame(maxWidth: .infinity)
+                .background(
+                    HarborTheme.inkPrimary(colorScheme),
+                    in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                )
+                .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 12)
+            .padding(.bottom, 18)
 
             // Primary navigation
-            VStack(spacing: 2) {
+            VStack(spacing: 3) {
                 ForEach([HarborSection.today, .calendar, .tasks, .timeBlocks]) { section in
                     navRow(section)
                 }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 12)
 
             Spacer()
 
             Rectangle()
                 .fill(HarborTheme.borderSubtle(colorScheme))
                 .frame(height: 1)
-                .padding(.horizontal, 10)
+                .padding(.horizontal, 12)
 
             navRow(.settings)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 8)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 12)
         }
-        .frame(width: 204)
+        .frame(width: HarborTheme.sidebarWidth)
         .background(HarborTheme.sidebarBackground(colorScheme))
     }
 
@@ -75,15 +94,15 @@ public struct SidebarView: View {
         return Button {
             selection = section
         } label: {
-            HStack(spacing: 9) {
+            HStack(spacing: 11) {
                 Image(systemName: section.systemImage)
-                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 15, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                    .frame(width: 18, alignment: .center)
+                    .frame(width: 20, alignment: .center)
 
                 Text(section.title)
-                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.80))
+                    .font(.system(size: 14.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.76))
 
                 Spacer()
 
@@ -91,17 +110,23 @@ public struct SidebarView: View {
                     let count = TodayPlanner.tasksForTodayList(tasks: store.tasks).count
                     if count > 0 {
                         Text("\(count)")
-                            .font(.system(size: 11, weight: .medium).monospacedDigit())
+                            .font(.system(size: 12, weight: .semibold).monospacedDigit())
                             .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                isSelected ? HarborTheme.controlSurface(colorScheme) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                            )
                     }
                 } else if section == .timeBlocks && store.activeTimeBlock != nil {
                     Circle()
                         .fill(HarborTheme.categoryColor(for: store.activeTimeBlock?.categoryID, in: store.categoriesByID))
-                        .frame(width: 6, height: 6)
+                        .frame(width: 8, height: 8)
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 6)
+            .padding(.horizontal, 12)
+            .frame(height: 38)
             .background(
                 isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
                 in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
