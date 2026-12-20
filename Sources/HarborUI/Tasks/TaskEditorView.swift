@@ -44,7 +44,7 @@ public struct TaskEditorView: View {
                         .padding(.vertical, 8)
                         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
 
-                    // List, Category, Priority
+                    // List and Category
                     Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 10) {
                         GridRow {
                             fieldLabel("List")
@@ -66,16 +66,6 @@ public struct TaskEditorView: View {
                                 style: .field
                             )
                             .frame(maxWidth: 220, alignment: .leading)
-                        }
-
-                        GridRow {
-                            fieldLabel("Priority")
-                            Picker("", selection: $draft.priority) {
-                                ForEach(TaskPriority.allCases) { priority in
-                                    Text(priority.displayName).tag(priority)
-                                }
-                            }
-                            .labelsHidden()
                         }
 
                         GridRow {

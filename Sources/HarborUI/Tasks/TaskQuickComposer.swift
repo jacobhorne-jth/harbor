@@ -1,8 +1,8 @@
 import SwiftUI
 import HarborCore
 
-/// Todoist-style inline task composer with quick Date, Deadline, colored Category,
-/// and Priority chips plus real-time natural-language date detection.
+/// Todoist-style inline task composer with quick Date, Deadline, and colored Category
+/// chips plus real-time natural-language date detection.
 public struct TaskQuickComposer: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
@@ -22,7 +22,6 @@ public struct TaskQuickComposer: View {
     @State private var dueDate: Date? = nil
     @State private var dueHasTime: Bool = false
     @State private var categoryID: UUID?
-    @State private var priority: TaskPriority = .none
     @State private var showingDatePopover = false
     @State private var showingDeadlinePopover = false
     @FocusState private var inputFocused: Bool
@@ -184,38 +183,6 @@ public struct TaskQuickComposer: View {
                         )
                 )
 
-                // Priority menu chip
-                Menu {
-                    ForEach(TaskPriority.allCases) { p in
-                        Button {
-                            priority = p
-                        } label: {
-                            Text(p.displayName)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: priority == .none ? "exclamationmark.circle" : "exclamationmark.circle.fill")
-                            .font(.system(size: 11.5))
-                        Text(priority == .none ? "Priority" : priority.displayName)
-                            .font(.system(size: 12, weight: priority == .none ? .medium : .semibold))
-                    }
-                    .foregroundStyle(priority == .none ? Color.secondary : HarborTheme.priorityColor(for: priority))
-                    .padding(.horizontal, 9)
-                    .frame(height: 28)
-                    .background(HarborTheme.controlSurface(colorScheme), in: RoundedRectangle(cornerRadius: 6))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .strokeBorder(
-                                priority == .none ? HarborTheme.borderSubtle(colorScheme) : HarborTheme.priorityColor(for: priority).opacity(0.55),
-                                lineWidth: 1
-                            )
-                    )
-                }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
-                .harborCursor(.pointingHand)
-
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
@@ -355,7 +322,6 @@ public struct TaskQuickComposer: View {
         dueDate = nil
         dueHasTime = false
         categoryID = defaultCategoryID
-        priority = .none
     }
 
     private func submit() {
@@ -374,8 +340,7 @@ public struct TaskQuickComposer: View {
             scheduledHasTime: finalScheduled != nil ? finalScheduledHasTime : false,
             dueDate: dueDate,
             dueHasTime: dueDate != nil ? dueHasTime : false,
-            recurrence: parsed.recurrence,
-            priority: priority
+            recurrence: parsed.recurrence
         )
         title = ""
         resetDefaults()

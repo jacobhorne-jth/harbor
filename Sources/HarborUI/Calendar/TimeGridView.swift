@@ -40,6 +40,9 @@ public struct TimeGridView: View {
 
     @State private var draggingPendingOffset: CGSize = .zero
     @State private var isDraggingPending: Bool = false
+    @State private var pendingResizeEdge: ResizeEdge? = nil
+    @State private var pendingResizeDeltaY: CGFloat = 0
+    @State private var hoveredPendingResize: ResizeEdge? = nil
 
     @State private var expandedAllDay: Bool = false
     @State private var measuredHeaderWidth: CGFloat = 0
@@ -258,6 +261,15 @@ public struct TimeGridView: View {
                                     Color.clear
 
                                     ForEach(Array(days.enumerated()), id: \.offset) { idx, day in
+                                        let colHasMovingEvent = movingEventID.flatMap { mid in
+                                            occurrences.first(where: { $0.event.id == mid })?.event
+                                        }.map { cal.isDate($0.startAt, inSameDayAs: day) } ?? false
+                                        let colHasResizingEvent = resizingEventID.flatMap { rid in
+                                            occurrences.first(where: { $0.event.id == rid })?.event
+                                        }.map { cal.isDate($0.startAt, inSameDayAs: day) } ?? false
+                                        let colHasActivePending = pendingCreation.map { cal.isDate($0.startAt, inSameDayAs: day) } ?? false
+                                        let elevateColumn = colHasMovingEvent || colHasResizingEvent || colHasActivePending
+
                                         ZStack(alignment: .topLeading) {
                                             // Full-height left border at exact x = 0 inside column
                                             Rectangle()
@@ -267,8 +279,17 @@ public struct TimeGridView: View {
                                             // Click/drag empty slot to open live preview + floating popover
                                             Color.clear
                                                 .contentShape(Rectangle())
+                                                .onTapGesture { location in
+                                                    let minM = snappedMinutes(y: location.y)
+                                                    let endM = min(24 * 60, minM + 60)
+                                                    if let s = cal.date(byAdding: .minute, value: minM, to: cal.startOfDay(for: day)),
+                                                       let e = cal.date(byAdding: .minute, value: endM, to: cal.startOfDay(for: day)) {
+                                                        selectedEventID = nil
+                                                        onCreateSlot(s, e, idx)
+                                                    }
+                                                }
                                                 .gesture(
-                                                    DragGesture(minimumDistance: 0)
+                                                    DragGesture(minimumDistance: 4, coordinateSpace: .named("calendarGrid"))
                                                         .onChanged { value in
                                                             let startMin = snappedMinutes(y: value.startLocation.y)
                                                             let curMin = snappedMinutes(y: value.location.y)
@@ -395,6 +416,7 @@ public struct TimeGridView: View {
                                         }
                                         .frame(width: colWidth, height: hourHeight * 24)
                                         .offset(x: CGFloat(idx) * colWidth)
+                                        .zIndex(elevateColumn ? 30 : Double(idx))
                                     }
                                 }
                                 .preference(key: CalendarScrollColumnsWidthKey.self, value: geo.size.width)
@@ -617,7 +639,7 @@ public struct TimeGridView: View {
                 y: isMoving || isResizing ? 4 : 1.5
             )
             .contentShape(Rectangle())
-            .harborCursor(isMoving ? .closedHand : .pointingHand)
+            .harborCursor(isMoving ? .closedHand : .openHand)
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.12)) {
                     hoveredEventID = hovering ? event.id : (hoveredEventID == event.id ? nil : hoveredEventID)
@@ -688,9 +710,9 @@ public struct TimeGridView: View {
                         .opacity(isHovered || isResizeHovered || isResizingTop ? 1 : 0)
                         .padding(.top, 2)
                 }
-                .frame(height: 7)
+                .frame(height: 8)
                 .contentShape(Rectangle())
-                .harborCursor(.resizeUpDown)
+                .harborResizeCursor(top: true)
                 .onHover { hovering in
                     hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
                 }
@@ -732,9 +754,9 @@ public struct TimeGridView: View {
                         .opacity(isHovered || isResizeHovered || isResizingBottom ? 1 : 0)
                         .padding(.bottom, 2)
                 }
-                .frame(height: 7)
+                .frame(height: 8)
                 .contentShape(Rectangle())
-                .harborCursor(.resizeUpDown)
+                .harborResizeCursor(top: false)
                 .onHover { hovering in
                     hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
                 }
@@ -784,63 +806,192 @@ public struct TimeGridView: View {
         calendar: Calendar
     ) -> some View {
         let dayStart = calendar.startOfDay(for: day)
-        let startHours = max(0, pending.startAt.timeIntervalSince(dayStart) / 3600.0)
-        let endHours = min(24, max(startHours + 0.5, pending.endAt.timeIntervalSince(dayStart) / 3600.0))
+        let baseStartHours = max(0, pending.startAt.timeIntervalSince(dayStart) / 3600.0)
+        let baseEndHours = min(24, max(baseStartHours + 0.5, pending.endAt.timeIntervalSince(dayStart) / 3600.0))
+        let baseY = CGFloat(baseStartHours) * hourHeight + 1
+        let baseHeight = max(26, CGFloat(baseEndHours - baseStartHours) * hourHeight - 2)
+
+        let snappedPendingMinutes = Int(((Double(pendingResizeDeltaY) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+        let isResizingTop = pendingResizeEdge == .top
+        let isResizingBottom = pendingResizeEdge == .bottom
+        let isResizing = isResizingTop || isResizingBottom
+
+        let displayedY: CGFloat = {
+            if isResizingTop {
+                let raw = baseY + pendingResizeDeltaY
+                let maxY = baseY + baseHeight - 24
+                return max(0, min(maxY, raw))
+            }
+            return baseY + draggingPendingOffset.height
+        }()
+
+        let displayedHeight: CGFloat = {
+            if isResizingTop {
+                return max(24, (baseY + baseHeight) - displayedY)
+            }
+            if isResizingBottom {
+                return max(24, baseHeight + pendingResizeDeltaY)
+            }
+            return baseHeight
+        }()
+
+        let displayedStart: Date = {
+            if isResizingTop {
+                return min(pending.endAt.addingTimeInterval(-900), pending.startAt.addingTimeInterval(TimeInterval(snappedPendingMinutes * 60)))
+            }
+            if isDraggingPending {
+                let dayShift = days.count > 1 ? Int((draggingPendingOffset.width / max(1, colWidth)).rounded()) : 0
+                let minuteShift = Int(((Double(draggingPendingOffset.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                let shifted = calendar.date(byAdding: .day, value: dayShift, to: pending.startAt) ?? pending.startAt
+                return calendar.date(byAdding: .minute, value: minuteShift, to: shifted) ?? pending.startAt
+            }
+            return pending.startAt
+        }()
+
+        let displayedEnd: Date = {
+            if isResizingBottom {
+                return max(pending.startAt.addingTimeInterval(900), pending.endAt.addingTimeInterval(TimeInterval(snappedPendingMinutes * 60)))
+            }
+            if isDraggingPending {
+                return displayedStart.addingTimeInterval(max(900, pending.endAt.timeIntervalSince(pending.startAt)))
+            }
+            return pending.endAt
+        }()
+
         let fill = HarborTheme.eventFillColor(for: pending.categoryID, in: store.categoriesByID, colorScheme: colorScheme)
         let inkColor = HarborTheme.contrastingInk(on: fill)
         let titleText = pending.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "(No title)" : pending.title
 
-        return VStack(alignment: .leading, spacing: 1.5) {
-            Text(titleText)
-                .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(inkColor)
-                .lineLimit(1)
-            if pending.kind == .event {
-                Text(compactTimeRange(start: pending.startAt, end: pending.endAt))
-                    .font(.system(size: 10, weight: .medium).monospacedDigit())
-                    .foregroundStyle(inkColor.opacity(0.84))
+        return ZStack(alignment: .top) {
+            VStack(alignment: .leading, spacing: 1.5) {
+                Text(titleText)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(inkColor)
                     .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 6)
-        .padding(.vertical, 4)
-        .frame(width: max(30, colWidth - 4), height: max(26, CGFloat(endHours - startHours) * hourHeight - 2), alignment: .topLeading)
-        .background(fill, in: RoundedRectangle(cornerRadius: 5))
-        .overlay(
-            RoundedRectangle(cornerRadius: 5)
-                .strokeBorder(inkColor.opacity(0.45), lineWidth: 1.25)
-        )
-        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 10, y: 4)
-        .scaleEffect(isDraggingPending ? 1.015 : 1.0)
-        .offset(x: 2 + draggingPendingOffset.width, y: CGFloat(startHours) * hourHeight + 1 + draggingPendingOffset.height)
-        .harborCursor(isDraggingPending ? .closedHand : .pointingHand)
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 3, coordinateSpace: .named("calendarGrid"))
-                .onChanged { value in
-                    isDraggingPending = true
-                    draggingPendingOffset = value.translation
+                if pending.kind == .event {
+                    Text(compactTimeRange(start: displayedStart, end: displayedEnd))
+                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                        .foregroundStyle(inkColor.opacity(0.84))
+                        .lineLimit(1)
                 }
-                .onEnded { value in
-                    if var current = pendingCreation {
-                        let dayShift = days.count > 1 ? Int((value.translation.width / max(1, colWidth)).rounded()) : 0
-                        let minuteShift = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
-                        if let shiftedStart = calendar.date(byAdding: .day, value: dayShift, to: current.startAt),
-                           let finalStart = calendar.date(byAdding: .minute, value: minuteShift, to: shiftedStart) {
-                            let duration = max(900, current.endAt.timeIntervalSince(current.startAt))
-                            current.startAt = finalStart
-                            current.endAt = finalStart.addingTimeInterval(duration)
-                            current.dayIndex = max(0, min(days.count - 1, current.dayIndex + dayShift))
-                            pendingCreation = current
-                            HarborTheme.performSnapHaptic()
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(fill, in: RoundedRectangle(cornerRadius: 5))
+            .overlay(
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(inkColor.opacity(isDraggingPending || isResizing ? 0.78 : 0.45), lineWidth: 1.25)
+            )
+            .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 10, y: 4)
+            .contentShape(Rectangle())
+            .harborCursor(isDraggingPending ? .closedHand : .openHand)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 3, coordinateSpace: .named("calendarGrid"))
+                    .onChanged { value in
+                        isDraggingPending = true
+                        draggingPendingOffset = value.translation
+                    }
+                    .onEnded { value in
+                        if var current = pendingCreation {
+                            let dayShift = days.count > 1 ? Int((value.translation.width / max(1, colWidth)).rounded()) : 0
+                            let minuteShift = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                            if let shiftedStart = calendar.date(byAdding: .day, value: dayShift, to: current.startAt),
+                               let finalStart = calendar.date(byAdding: .minute, value: minuteShift, to: shiftedStart) {
+                                let duration = max(900, current.endAt.timeIntervalSince(current.startAt))
+                                current.startAt = finalStart
+                                current.endAt = finalStart.addingTimeInterval(duration)
+                                current.dayIndex = max(0, min(days.count - 1, current.dayIndex + dayShift))
+                                pendingCreation = current
+                                HarborTheme.performSnapHaptic()
+                            }
+                        }
+                        withAnimation(.spring(duration: 0.16, bounce: 0.1)) {
+                            isDraggingPending = false
+                            draggingPendingOffset = .zero
                         }
                     }
-                    withAnimation(.spring(duration: 0.16, bounce: 0.1)) {
-                        isDraggingPending = false
-                        draggingPendingOffset = .zero
-                    }
+            )
+
+            // Draft top + bottom resize handles (with native resize cursors)
+            VStack(spacing: 0) {
+                ZStack {
+                    Color.clear
+                    Capsule()
+                        .fill(inkColor.opacity(isResizingTop ? 0.85 : 0.55))
+                        .frame(width: 24, height: 2.5)
+                        .opacity(hoveredPendingResize == .top || isResizingTop ? 1 : 0)
+                        .padding(.top, 2)
                 }
-        )
+                .frame(height: 8)
+                .contentShape(Rectangle())
+                .harborResizeCursor(top: true)
+                .onHover { hovering in
+                    hoveredPendingResize = hovering ? .top : (hoveredPendingResize == .top ? nil : hoveredPendingResize)
+                }
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
+                        .onChanged { value in
+                            pendingResizeEdge = .top
+                            pendingResizeDeltaY = value.translation.height
+                        }
+                        .onEnded { value in
+                            if var current = pendingCreation {
+                                let deltaMin = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                                let newStart = min(current.endAt.addingTimeInterval(-900), current.startAt.addingTimeInterval(TimeInterval(deltaMin * 60)))
+                                current.startAt = newStart
+                                pendingCreation = current
+                                HarborTheme.performSnapHaptic()
+                            }
+                            withAnimation(.spring(duration: 0.16, bounce: 0.1)) {
+                                pendingResizeEdge = nil
+                                pendingResizeDeltaY = 0
+                            }
+                        }
+                )
+
+                Spacer(minLength: 0)
+
+                ZStack {
+                    Color.clear
+                    Capsule()
+                        .fill(inkColor.opacity(isResizingBottom ? 0.85 : 0.55))
+                        .frame(width: 24, height: 2.5)
+                        .opacity(hoveredPendingResize == .bottom || isResizingBottom ? 1 : 0)
+                        .padding(.bottom, 2)
+                }
+                .frame(height: 8)
+                .contentShape(Rectangle())
+                .harborResizeCursor(top: false)
+                .onHover { hovering in
+                    hoveredPendingResize = hovering ? .bottom : (hoveredPendingResize == .bottom ? nil : hoveredPendingResize)
+                }
+                .highPriorityGesture(
+                    DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
+                        .onChanged { value in
+                            pendingResizeEdge = .bottom
+                            pendingResizeDeltaY = value.translation.height
+                        }
+                        .onEnded { value in
+                            if var current = pendingCreation {
+                                let deltaMin = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                                let newEnd = max(current.startAt.addingTimeInterval(900), current.endAt.addingTimeInterval(TimeInterval(deltaMin * 60)))
+                                current.endAt = newEnd
+                                pendingCreation = current
+                                HarborTheme.performSnapHaptic()
+                            }
+                            withAnimation(.spring(duration: 0.16, bounce: 0.1)) {
+                                pendingResizeEdge = nil
+                                pendingResizeDeltaY = 0
+                            }
+                        }
+                )
+            }
+        }
+        .scaleEffect(isDraggingPending ? 1.015 : 1.0)
+        .frame(width: max(30, colWidth - 4), height: displayedHeight)
+        .offset(x: 2 + draggingPendingOffset.width, y: displayedY)
         .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .zIndex(15)
     }

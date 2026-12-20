@@ -18,7 +18,6 @@ public struct QuickAddSheet: View {
     @State private var title: String = ""
     @State private var listType: TaskListType
     @State private var selectedCategoryID: UUID? = nil
-    @State private var priority: TaskPriority = .none
 
     // Event fields
     @State private var eventStart: Date
@@ -129,14 +128,6 @@ public struct QuickAddSheet: View {
                 .controlSize(.large)
 
                 categoryPicker
-
-                Picker("Priority", selection: $priority) {
-                    ForEach(TaskPriority.allCases) { p in
-                        Text(p.displayName).tag(p)
-                    }
-                }
-                .labelsHidden()
-                .controlSize(.large)
             }
         }
     }
@@ -247,17 +238,11 @@ public struct QuickAddSheet: View {
     private func submit() {
         switch mode {
         case .task:
-            if let created = store.createTaskFromInput(
+            _ = store.createTaskFromInput(
                 title,
                 listType: listType,
                 categoryID: selectedCategoryID
-            ) {
-                if priority != .none {
-                    var updated = created
-                    updated.priority = priority
-                    store.updateTask(updated)
-                }
-            }
+            )
         case .event:
             store.createEvent(
                 title: title,

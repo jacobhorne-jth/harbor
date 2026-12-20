@@ -115,7 +115,7 @@ public struct MenuBarPopoverView: View {
                             HStack(spacing: 7) {
                                 Image(systemName: "circle")
                                     .font(.caption)
-                                    .foregroundStyle(HarborTheme.priorityColor(for: task.priority))
+                                    .foregroundStyle(.secondary)
                                 Text(task.title)
                                     .font(.caption)
                                     .lineLimit(1)

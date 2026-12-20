@@ -17,7 +17,6 @@ public struct TaskRowView: View {
     public var onSetScheduledDate: ((Date?, Bool) -> Void)? = nil
     public var onMoveToList: ((TaskListType) -> Void)? = nil
     public var onAssignCategory: ((UUID?) -> Void)? = nil
-    public var onSetPriority: ((TaskPriority) -> Void)? = nil
     public var onRestore: (() -> Void)? = nil
     public var onDelete: (() -> Void)? = nil
 
@@ -41,7 +40,6 @@ public struct TaskRowView: View {
         onSetScheduledDate: ((Date?, Bool) -> Void)? = nil,
         onMoveToList: ((TaskListType) -> Void)? = nil,
         onAssignCategory: ((UUID?) -> Void)? = nil,
-        onSetPriority: ((TaskPriority) -> Void)? = nil,
         onRestore: (() -> Void)? = nil,
         onDelete: (() -> Void)? = nil
     ) {
@@ -60,7 +58,6 @@ public struct TaskRowView: View {
         self.onSetScheduledDate = onSetScheduledDate
         self.onMoveToList = onMoveToList
         self.onAssignCategory = onAssignCategory
-        self.onSetPriority = onSetPriority
         self.onRestore = onRestore
         self.onDelete = onDelete
     }
@@ -71,7 +68,7 @@ public struct TaskRowView: View {
                 Button(action: onToggleComplete) {
                     ZStack {
                         Circle()
-                            .strokeBorder(checkboxBorderColor, lineWidth: task.priority == .none ? 1.5 : 2)
+                            .strokeBorder(checkboxBorderColor, lineWidth: 1.5)
                             .frame(width: 20, height: 20)
                         if task.isCompleted {
                             Circle()
@@ -356,14 +353,6 @@ public struct TaskRowView: View {
                     }
                 }
 
-                if let onSetPriority, task.isActive {
-                    Menu("Priority") {
-                        ForEach(TaskPriority.allCases) { p in
-                            Button(p.displayName) { onSetPriority(p) }
-                        }
-                    }
-                }
-
                 Divider()
             } else if let onRestore {
                 Button("Restore", action: onRestore)
@@ -470,12 +459,6 @@ public struct TaskRowView: View {
     }
 
     private var checkboxBorderColor: Color {
-        if task.isCompleted { return Color.primary }
-        switch task.priority {
-        case .high: return HarborTheme.overdueColor
-        case .medium: return HarborTheme.warningColor
-        case .low: return HarborTheme.subtleAccent
-        case .none: return Color.secondary.opacity(0.55)
-        }
+        task.isCompleted ? Color.primary : Color.secondary.opacity(0.55)
     }
 }

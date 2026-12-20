@@ -431,11 +431,6 @@ public struct TodayView: View {
                 copy.categoryID = newCatID
                 store.updateTask(copy)
             },
-            onSetPriority: { newPriority in
-                var copy = task
-                copy.priority = newPriority
-                store.updateTask(copy)
-            },
             onDelete: {
                 store.moveTaskToTrash(id: task.id, now: now)
             }
@@ -478,91 +473,154 @@ public struct TodayView: View {
     }
 
     private func agendaRowsContent(allDayItems: [AgendaItem], timedItems: [AgendaItem]) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 7) {
             if !allDayItems.isEmpty {
-                VStack(alignment: .leading, spacing: 0) {
-                    ForEach(Array(allDayItems.enumerated()), id: \.element.id) { idx, item in
-                        agendaRow(item)
-                        if idx < allDayItems.count - 1 {
-                            Rectangle()
-                                .fill(HarborTheme.borderSubtle(colorScheme))
-                                .frame(height: 1)
-                        }
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(allDayItems) { item in
+                        allDayBlock(item)
                     }
                 }
-                .background(HarborTheme.controlSurface(colorScheme).opacity(0.65))
-
-                if !timedItems.isEmpty {
-                    Rectangle()
-                        .fill(HarborTheme.borderSubtle(colorScheme))
-                        .frame(height: 1)
-                }
             }
 
-            ForEach(Array(timedItems.enumerated()), id: \.element.id) { idx, item in
-                agendaRow(item)
-                if idx < timedItems.count - 1 {
-                    Rectangle()
-                        .fill(HarborTheme.borderSubtle(colorScheme))
-                        .frame(height: 1)
-                        .padding(.leading, 94)
-                }
+            ForEach(timedItems) { item in
+                timedEventBlock(item)
             }
         }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
     }
 
-    private func agendaRow(_ item: AgendaItem) -> some View {
-        let occ = item.occurrence
-        let event = occ.event
-        let color = HarborTheme.eventCategoryColor(for: event.categoryID, in: store.categoriesByID)
-        let isPast = item.state == .past
-        let isCurrent = item.state == .current && !event.isAllDay
+    private func allDayBlock(_ item: AgendaItem) -> some View {
+        let event = item.occurrence.event
+        let fill = HarborTheme.eventFillColor(for: event.categoryID, in: store.categoriesByID, colorScheme: colorScheme)
+        let ink = HarborTheme.contrastingInk(on: fill)
 
-        return HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .trailing, spacing: 2) {
-                if event.isAllDay {
-                    Text("All day")
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                } else {
-                    Text(HarborTheme.timeFormatter.string(from: occ.startAt))
-                        .font(.system(size: 13, weight: isCurrent ? .semibold : .medium).monospacedDigit())
-                        .foregroundStyle(isPast ? Color.secondary.opacity(0.65) : (isCurrent ? color : Color.primary))
-                    Text(HarborTheme.timeFormatter.string(from: occ.endAt))
-                        .font(.system(size: 11.5).monospacedDigit())
-                        .foregroundStyle(.tertiary)
-                }
-            }
-            .frame(width: 68, alignment: .trailing)
-
-            RoundedRectangle(cornerRadius: 1.5)
-                .fill(isPast ? color.opacity(0.35) : color)
-                .frame(width: 3, height: event.isAllDay ? 22 : 34)
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text(event.title)
-                    .font(.system(size: 14.5, weight: isCurrent || event.isAllDay ? .semibold : .medium))
-                    .foregroundStyle(isPast ? .secondary : .primary)
-                    .lineLimit(1)
-
-                if let catID = event.categoryID, let cat = store.categoriesByID[catID], !event.isAllDay {
-                    Text(cat.name)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(isPast ? Color.secondary.opacity(0.65) : Color.secondary)
-                }
-            }
-
-            Spacer(minLength: 6)
+        return HStack(spacing: 8) {
+            Text(event.title)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundStyle(ink)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            Text("All day")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(ink.opacity(0.75))
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, event.isAllDay ? 10 : 12)
-        .background(isCurrent ? color.opacity(colorScheme == .dark ? 0.12 : 0.07) : Color.clear)
+        .padding(.horizontal, 10)
+        .frame(height: 27)
+        .background(fill, in: RoundedRectangle(cornerRadius: 5))
         .contentShape(Rectangle())
+        .harborCursor(.pointingHand)
         .onTapGesture {
             withAnimation(.easeOut(duration: 0.14)) {
                 inspectingEventID = event.id
             }
         }
+    }
+
+    private func timedEventBlock(_ item: AgendaItem) -> some View {
+        let occ = item.occurrence
+        let event = occ.event
+        let isPast = item.state == .past
+        let isCurrent = item.state == .current
+        let fill = HarborTheme.eventFillColor(
+            for: event.categoryID,
+            in: store.categoriesByID,
+            colorScheme: colorScheme,
+            isPast: isPast
+        )
+        let ink = HarborTheme.contrastingInk(on: fill)
+        let durationMinutes = max(15, Int((occ.endAt.timeIntervalSince(occ.startAt) / 60.0).rounded()))
+        let blockHeight: CGFloat = {
+            if durationMinutes <= 30 { return 38 }
+            if durationMinutes <= 60 { return 46 }
+            if durationMinutes <= 90 { return 54 }
+            return 64
+        }()
+        let subtitle: String? = {
+            let loc = event.location.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !loc.isEmpty { return loc }
+            if let catID = event.categoryID, let cat = store.categoriesByID[catID] { return cat.name }
+            return nil
+        }()
+
+        return HStack(alignment: .top, spacing: 10) {
+            VStack(alignment: .trailing, spacing: 1.5) {
+                Text(compactShortTime(occ.startAt))
+                    .font(.system(size: 11.5, weight: isCurrent ? .bold : .medium).monospacedDigit())
+                    .foregroundStyle(isPast ? Color.secondary.opacity(0.6) : (isCurrent ? Color.primary : Color.primary.opacity(0.88)))
+                    .lineLimit(1)
+                Text(compactShortTime(occ.endAt))
+                    .font(.system(size: 10.5).monospacedDigit())
+                    .foregroundStyle(isPast ? Color.secondary.opacity(0.45) : Color.secondary.opacity(0.8))
+                    .lineLimit(1)
+            }
+            .frame(width: 60, alignment: .trailing)
+            .padding(.top, 5)
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(event.title)
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(ink.opacity(isPast ? 0.78 : 1.0))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 4)
+
+                    if isCurrent {
+                        Text("NOW")
+                            .font(.system(size: 9.5, weight: .bold))
+                            .tracking(0.4)
+                            .foregroundStyle(ink)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
+                            .background(Color.black.opacity(0.14), in: RoundedRectangle(cornerRadius: 3))
+                    } else {
+                        Text(compactDurationLabel(minutes: durationMinutes))
+                            .font(.system(size: 10.5, weight: .medium).monospacedDigit())
+                            .foregroundStyle(ink.opacity(isPast ? 0.58 : 0.72))
+                    }
+                }
+
+                if let subtitle, blockHeight >= 44 {
+                    Text(subtitle)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(ink.opacity(isPast ? 0.6 : 0.78))
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, minHeight: blockHeight, maxHeight: blockHeight, alignment: .topLeading)
+            .background(fill, in: RoundedRectangle(cornerRadius: 6))
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .strokeBorder(
+                        isCurrent ? (colorScheme == .dark ? Color.white.opacity(0.82) : Color.black.opacity(0.55)) : Color.clear,
+                        lineWidth: isCurrent ? 1.5 : 0
+                    )
+            )
+            .contentShape(Rectangle())
+            .harborCursor(.pointingHand)
+            .onTapGesture {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    inspectingEventID = event.id
+                }
+            }
+        }
+    }
+
+    private func compactShortTime(_ date: Date) -> String {
+        HarborTheme.timeFormatter.string(from: date)
+            .replacingOccurrences(of: ":00", with: "")
+    }
+
+    private func compactDurationLabel(minutes: Int) -> String {
+        if minutes < 60 { return "\(minutes)m" }
+        let h = minutes / 60
+        let m = minutes % 60
+        return m == 0 ? "\(h)h" : "\(h)h \(m)m"
     }
 
     // MARK: - Habits Panel (Compact Today Check-In)

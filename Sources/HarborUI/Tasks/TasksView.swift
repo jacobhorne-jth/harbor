@@ -239,7 +239,7 @@ public struct TasksView: View {
                     }
                 }
 
-                // Todoist-style task composer with Date, Deadline, colored Category, and Priority chips
+                // Todoist-style task composer with Date, Deadline, and colored Category chips
                 if selectedFilter != .completed && selectedFilter != .trash {
                     TaskQuickComposer(
                         store: store,
@@ -305,11 +305,6 @@ public struct TasksView: View {
                                     onAssignCategory: { newCatID in
                                         var copy = task
                                         copy.categoryID = newCatID
-                                        store.updateTask(copy)
-                                    },
-                                    onSetPriority: { newPriority in
-                                        var copy = task
-                                        copy.priority = newPriority
                                         store.updateTask(copy)
                                     },
                                     onRestore: task.isTrashed ? {
