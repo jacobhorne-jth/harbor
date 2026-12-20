@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v2` in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 29 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v3` (including `habits` and `habit_entries`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 33 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -40,6 +40,8 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
+- Implemented `Habits` module (schema `v3` `habits` + `habit_entries`, `HabitAnalytics` with streak/rest-day/avoidance/weekly-frequency logic, `HabitsView` with 7/14/30-day colorful green/yellow/red matrix, `HabitEditorSheet`, sidebar `⌘4`, JSON export, and unit tests).
+- Balanced `TodayView`'s right column by stacking a compact interactive `Habits` panel beneath `Schedule` when active habits exist (hiding it when none exist).
 - Replaced `TodayView`'s fixed `minHeight: 520` `GeometryReader` wrapper with viewport-bounded panels using `ViewThatFits` + internal `ScrollView` so both `Tasks` and `Schedule` hug short lists tightly while scrolling smoothly with pinned headers and `+ Add a task...` footer on long lists (stacking in a single vertical `ScrollView` on narrow widths).
 - Added `today-overflow-light.png` and `today-overflow-dark.png` snapshot renders (18 tasks, 15 events) to `HarborSnapshot`.
 - Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
@@ -50,6 +52,6 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
-- `swift test` passed 29/29 tests across 7 suites.
+- `swift test` passed 33/33 tests across 8 suites.
 - Inspected updated Light/Dark snapshots for Calendar (Week, Month, Popover).
 - Rebuilt and ad-hoc signed `build/Harbor.app` with `Assets/AppIcon.icns`.

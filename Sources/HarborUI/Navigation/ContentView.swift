@@ -171,12 +171,15 @@ public struct ContentView: View {
                     editingTimeBlock = block
                 },
                 onOpenCalendar: { selection = .calendar },
-                onOpenTasks: { selection = .tasks }
+                onOpenTasks: { selection = .tasks },
+                onOpenHabits: { selection = .habits }
             )
         case .calendar:
             CalendarView(store: store, initialDate: nowReference ?? Date(), nowReference: nowReference)
         case .tasks:
             TasksView(store: store)
+        case .habits:
+            HabitsView(store: store, nowReference: nowReference)
         case .timeBlocks:
             TimeBlocksView(store: store, initialDate: nowReference ?? Date(), nowReference: nowReference)
         case .settings:

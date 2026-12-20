@@ -186,6 +186,48 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
         startedAt: now.addingTimeInterval(-(32 * 60 + 14))
     )
 
+    // Sample habits with colorful streak history (green done, yellow partial, red missed, gray rest)
+    let habitStart = cal.date(byAdding: .day, value: -16, to: todayStart) ?? todayStart
+    let readHabit = store.createHabit(name: "Read", kind: .duration, targetValue: 30, unit: "min", categoryID: research.id, createdAt: habitStart)!
+    let gymHabit = store.createHabit(name: "Gym", kind: .frequency, targetValue: 4, categoryID: health.id, createdAt: habitStart)!
+    let waterHabit = store.createHabit(name: "Hydrate", kind: .count, targetValue: 8, unit: "glasses", categoryID: health.id, createdAt: habitStart)!
+    let sleepHabit = store.createHabit(name: "No phone in bed", kind: .avoidance, categoryID: personal.id, createdAt: habitStart)!
+
+    for offset in -13...0 {
+        let d = cal.date(byAdding: .day, value: offset, to: todayStart) ?? todayStart
+        // Read: strong green streak with 1 rest day and 1 yellow partial
+        if offset == -5 {
+            store.logHabitDay(habitID: readHabit.id, date: d, value: 0, isSkipped: true)
+        } else if offset == -9 {
+            store.logHabitDay(habitID: readHabit.id, date: d, value: 15)
+        } else if offset < 0 {
+            store.logHabitDay(habitID: readHabit.id, date: d, value: 35)
+        } else {
+            store.logHabitDay(habitID: readHabit.id, date: d, value: 30)
+        }
+
+        // Gym: 4x/week
+        if [-1, -3, -5, -6, -8, -10, -12, -13].contains(offset) {
+            store.logHabitDay(habitID: gymHabit.id, date: d, value: 1)
+        }
+
+        // Hydrate: mix of green, yellow partial, and 2 missed red
+        if offset == 0 {
+            store.logHabitDay(habitID: waterHabit.id, date: d, value: 5)
+        } else if offset == -2 || offset == -6 {
+            store.logHabitDay(habitID: waterHabit.id, date: d, value: 4)
+        } else if offset == -4 || offset == -11 {
+            // missed
+        } else {
+            store.logHabitDay(habitID: waterHabit.id, date: d, value: 8)
+        }
+
+        // Avoidance: 1 slip 7 days ago, pending today
+        if offset == -7 {
+            store.logHabitDay(habitID: sleepHabit.id, date: d, value: 0, isFailed: true)
+        }
+    }
+
     return store
 }
 
@@ -245,6 +287,7 @@ private func mainAsync() throws {
     let specs: [(String, HarborSection, CalendarViewMode?)] = [
         ("today", .today, nil),
         ("tasks", .tasks, nil),
+        ("habits", .habits, nil),
         ("calendar-week", .calendar, .week),
         ("calendar-month", .calendar, .month),
         ("calendar-agenda", .calendar, .agenda),

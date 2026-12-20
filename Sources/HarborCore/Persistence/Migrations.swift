@@ -7,7 +7,7 @@ public struct SchemaMigration: Sendable {
 }
 
 public enum DatabaseMigrations {
-    public static let currentVersion = 2
+    public static let currentVersion = 3
 
     public static let all: [SchemaMigration] = [
         SchemaMigration(
@@ -149,6 +149,46 @@ public enum DatabaseMigrations {
                 """,
                 """
                 CREATE INDEX IF NOT EXISTS idx_sync_tombstones_deleted_at ON sync_tombstones(deleted_at);
+                """
+            ]
+        ),
+        SchemaMigration(
+            version: 3,
+            name: "habits_and_entries",
+            statements: [
+                """
+                CREATE TABLE IF NOT EXISTS habits (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    kind TEXT NOT NULL DEFAULT 'boolean',
+                    target_value REAL NOT NULL DEFAULT 1,
+                    unit TEXT NOT NULL DEFAULT '',
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    scheduled_weekdays_json TEXT NOT NULL DEFAULT '[]',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    is_archived INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_habits_category ON habits(category_id);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS habit_entries (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    habit_id TEXT NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+                    day_key TEXT NOT NULL,
+                    value REAL NOT NULL DEFAULT 0,
+                    is_skipped INTEGER NOT NULL DEFAULT 0,
+                    is_failed INTEGER NOT NULL DEFAULT 0,
+                    notes TEXT NOT NULL DEFAULT '',
+                    updated_at REAL NOT NULL,
+                    UNIQUE(habit_id, day_key)
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_habit_entries_habit_day ON habit_entries(habit_id, day_key);
                 """
             ]
         )

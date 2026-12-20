@@ -8,6 +8,7 @@ public struct TodayView: View {
     public let onEditTimeBlock: (TimeBlock) -> Void
     public let onOpenCalendar: () -> Void
     public let onOpenTasks: () -> Void
+    public let onOpenHabits: () -> Void
     private let nowReference: Date?
 
     @State private var inlineTaskInput = ""
@@ -22,7 +23,8 @@ public struct TodayView: View {
         onQuickAdd: @escaping () -> Void,
         onEditTimeBlock: @escaping (TimeBlock) -> Void,
         onOpenCalendar: @escaping () -> Void,
-        onOpenTasks: @escaping () -> Void
+        onOpenTasks: @escaping () -> Void,
+        onOpenHabits: @escaping () -> Void = {}
     ) {
         self.store = store
         self.nowReference = nowReference
@@ -30,6 +32,7 @@ public struct TodayView: View {
         self.onEditTimeBlock = onEditTimeBlock
         self.onOpenCalendar = onOpenCalendar
         self.onOpenTasks = onOpenTasks
+        self.onOpenHabits = onOpenHabits
     }
 
     public var body: some View {
@@ -68,14 +71,23 @@ public struct TodayView: View {
 
                     GeometryReader { panelsGeo in
                         let colWidth = panelsGeo.size.width
+                        let hasHabits = !store.activeHabits.isEmpty
                         HStack(alignment: .top, spacing: 20) {
                             tasksPanel(snapshot: snapshot, now: now, scrollsInternally: true)
                                 .frame(width: (colWidth - 20) * 0.58, alignment: .topLeading)
                                 .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
 
-                            schedulePanel(snapshot: snapshot, now: now, scrollsInternally: true)
-                                .frame(width: (colWidth - 20) * 0.42, alignment: .topLeading)
-                                .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
+                            VStack(alignment: .leading, spacing: 18) {
+                                schedulePanel(snapshot: snapshot, now: now, scrollsInternally: true)
+                                    .frame(maxHeight: hasHabits ? panelsGeo.size.height * 0.52 : panelsGeo.size.height, alignment: .topLeading)
+
+                                if hasHabits {
+                                    habitsPanel(now: now, scrollsInternally: true)
+                                        .frame(maxHeight: panelsGeo.size.height * 0.48, alignment: .topLeading)
+                                }
+                            }
+                            .frame(width: (colWidth - 20) * 0.42, alignment: .topLeading)
+                            .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -113,6 +125,9 @@ public struct TodayView: View {
                         VStack(alignment: .leading, spacing: 20) {
                             tasksPanel(snapshot: snapshot, now: now, scrollsInternally: false)
                             schedulePanel(snapshot: snapshot, now: now, scrollsInternally: false)
+                            if !store.activeHabits.isEmpty {
+                                habitsPanel(now: now, scrollsInternally: false)
+                            }
                         }
                     }
                     .padding(.horizontal, 24)
@@ -479,6 +494,102 @@ public struct TodayView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             editingEvent = event
+        }
+    }
+
+    // MARK: - Habits Panel (Compact Today Check-In)
+
+    private func habitsPanel(now: Date, scrollsInternally: Bool) -> some View {
+        let active = store.activeHabits
+        return HarborPanel(
+            title: "Habits",
+            count: active.count,
+            trailing: {
+                HarborPanelAction("All", systemImage: "chevron.right", action: onOpenHabits)
+            }
+        ) {
+            if scrollsInternally {
+                ViewThatFits(in: .vertical) {
+                    compactHabitRows(active, now: now)
+                    ScrollView(showsIndicators: true) {
+                        compactHabitRows(active, now: now)
+                    }
+                }
+            } else {
+                compactHabitRows(active, now: now)
+            }
+        }
+    }
+
+    private func compactHabitRows(_ habits: [Habit], now: Date) -> some View {
+        let cal = Calendar.current
+        let recent = HabitAnalytics.recentDays(count: 5, endingAt: now, calendar: cal)
+
+        return VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(habits.enumerated()), id: \.element.id) { idx, habit in
+                let entries = store.habitEntries(for: habit.id)
+                let entryMap = HabitAnalytics.entryMap(for: habit.id, in: entries)
+                let streak = HabitAnalytics.currentStreak(for: habit, entries: entries, now: now, weekStartsOn: store.settings.weekStartsOn, calendar: cal)
+                let streakColor = HabitStatusStyle.streakColor(for: streak)
+
+                HStack(spacing: 10) {
+                    CategoryDot(colorHex: habit.categoryID.flatMap { store.categoriesByID[$0]?.colorHex }, size: 8)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(habit.name)
+                            .font(.system(size: 13.5, weight: .medium))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        if habit.kind == .frequency {
+                            let wk = HabitAnalytics.weeklyProgress(for: habit, containing: now, entries: entries, weekStartsOn: store.settings.weekStartsOn, calendar: cal)
+                            Text("\(wk.done)/\(wk.target) wk")
+                                .font(.system(size: 11).monospacedDigit())
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer(minLength: 4)
+
+                    HStack(spacing: 4) {
+                        ForEach(recent, id: \.self) { day in
+                            let st = HabitAnalytics.status(for: habit, on: day, entriesByDay: entryMap, now: now, calendar: cal)
+                            let isToday = cal.isDate(day, inSameDayAs: now)
+                            HabitDaySquare(
+                                status: st,
+                                size: 18,
+                                isToday: isToday,
+                                action: {
+                                    store.cycleHabitDay(habitID: habit.id, date: day, now: now, calendar: cal)
+                                },
+                                onToggleSkip: {
+                                    store.toggleSkipHabitDay(habitID: habit.id, date: day, calendar: cal)
+                                },
+                                onClear: {
+                                    store.clearHabitDay(habitID: habit.id, date: day, calendar: cal)
+                                }
+                            )
+                        }
+                    }
+
+                    HStack(spacing: 2) {
+                        Image(systemName: streak > 0 ? "flame.fill" : "flame")
+                            .font(.system(size: 10.5, weight: .semibold))
+                            .foregroundStyle(streakColor)
+                        Text(habit.kind == .frequency ? "\(streak)w" : "\(streak)d")
+                            .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(streak > 0 ? Color.primary : Color.secondary)
+                    }
+                    .frame(width: 34, alignment: .trailing)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+
+                if idx < habits.count - 1 {
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
+                }
+            }
         }
     }
 

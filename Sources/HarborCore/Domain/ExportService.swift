@@ -9,17 +9,21 @@ public struct HarborExportBundle: Codable, Sendable {
     public let completionRecords: [TaskCompletionRecord]
     public let events: [CalendarEvent]
     public let timeBlocks: [TimeBlock]
+    public let habits: [Habit]
+    public let habitEntries: [HabitEntry]
     public let settings: AppSettings
 
     public init(
         exportedAt: Date = Date(),
-        schemaVersion: Int = 1,
+        schemaVersion: Int = DatabaseMigrations.currentVersion,
         categories: [HarborCategory],
         labels: [HarborLabel],
         tasks: [TaskItem],
         completionRecords: [TaskCompletionRecord],
         events: [CalendarEvent],
         timeBlocks: [TimeBlock],
+        habits: [Habit] = [],
+        habitEntries: [HabitEntry] = [],
         settings: AppSettings
     ) {
         self.exportedAt = exportedAt
@@ -30,6 +34,8 @@ public struct HarborExportBundle: Codable, Sendable {
         self.completionRecords = completionRecords
         self.events = events
         self.timeBlocks = timeBlocks
+        self.habits = habits
+        self.habitEntries = habitEntries
         self.settings = settings
     }
 }

@@ -84,7 +84,7 @@ Cross-device sync (macOS, iOS, widgets) is a foundational single-user requiremen
 
 ## Data Models & Schema (V1)
 
-Schema versioning lives in `Sources/HarborCore/Persistence/Migrations.swift` using `schema_migrations` (`v2` current).
+Schema versioning lives in `Sources/HarborCore/Persistence/Migrations.swift` using `schema_migrations` (`v3` current).
 
 - `categories` — `id`, `name`, `color_hex`, `sort_order`, `is_archived`, `created_at`, `updated_at`
 - `labels` — `id`, `name`, `color_hex`, `created_at`, `updated_at`
@@ -94,6 +94,8 @@ Schema versioning lives in `Sources/HarborCore/Persistence/Migrations.swift` usi
 - `time_blocks` — `id`, `activity_name`, `notes`, `category_id`, `label_ids_json`, `started_at`, `ended_at`, `adjusted_duration_seconds`, `linked_task_id`, `linked_event_id`, `created_at`, `updated_at`
 - `settings` — `key`, `value_json`
 - `sync_tombstones` — `entity_type`, `record_id`, `deleted_at` (tracks hard deletions for future cross-device sync propagation; cleared automatically on undo)
+- `habits` — `id`, `name`, `kind`, `target_value`, `unit`, `category_id`, `scheduled_weekdays_json`, `sort_order`, `is_archived`, `created_at`, `updated_at`
+- `habit_entries` — `id`, `habit_id`, `day_key` (`YYYY-MM-DD`), `value`, `is_skipped`, `is_failed`, `notes`, `updated_at` (`UNIQUE(habit_id, day_key)`)
 
 ## Design System
 

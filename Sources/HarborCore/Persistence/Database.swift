@@ -27,6 +27,10 @@ public enum SQLiteValue: Sendable {
         guard let value else { return .null }
         return .integer(Int64(value))
     }
+
+    public static func double(_ value: Double) -> SQLiteValue {
+        .real(value)
+    }
 }
 
 public enum DatabaseError: Error, LocalizedError, Sendable {

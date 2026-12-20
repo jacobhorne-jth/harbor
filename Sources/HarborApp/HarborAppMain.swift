@@ -72,10 +72,15 @@ struct HarborApp: App {
                 }
                 .keyboardShortcut("3", modifiers: [.command])
 
+                Button("Habits") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.habits)
+                }
+                .keyboardShortcut("4", modifiers: [.command])
+
                 Button("Time Blocks") {
                     NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.timeBlocks)
                 }
-                .keyboardShortcut("4", modifiers: [.command])
+                .keyboardShortcut("5", modifiers: [.command])
 
                 Divider()
 

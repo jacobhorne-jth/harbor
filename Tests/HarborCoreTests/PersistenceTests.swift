@@ -119,7 +119,7 @@ struct PersistenceTests {
         )
 
         let repo = try HarborRepository(database: db)
-        #expect(try DatabaseMigrations.appliedVersion(in: db) == 2)
+        #expect(try DatabaseMigrations.appliedVersion(in: db) == DatabaseMigrations.currentVersion)
         let categories = try repo.fetchCategories()
         #expect(categories.count == 1)
         #expect(categories[0].updatedAt == createdAt)

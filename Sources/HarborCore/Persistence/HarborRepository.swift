@@ -75,6 +75,7 @@ public final class HarborRepository {
             try database.run("UPDATE tasks SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("UPDATE calendar_events SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("UPDATE time_blocks SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
+            try database.run("UPDATE habits SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
             try database.run("DELETE FROM categories WHERE id = ?;", bindings: [.uuid(id)])
             try recordTombstone(entityType: "category", recordID: id)
         }
@@ -414,6 +415,124 @@ public final class HarborRepository {
         try database.transaction {
             try database.run("DELETE FROM time_blocks WHERE id = ?;", bindings: [.uuid(id)])
             try recordTombstone(entityType: "time_block", recordID: id)
+        }
+    }
+
+    // MARK: - Habits
+
+    public func fetchHabits() throws -> [Habit] {
+        try database.query("""
+            SELECT id, name, kind, target_value, unit, category_id,
+                   scheduled_weekdays_json, sort_order, is_archived,
+                   created_at, updated_at
+            FROM habits
+            ORDER BY sort_order ASC, created_at ASC;
+        """) { row in
+            Habit(
+                id: row.uuid(0) ?? UUID(),
+                name: row.string(1) ?? "",
+                kind: HabitKind(rawValue: row.string(2) ?? "") ?? .boolean,
+                targetValue: row.double(3) ?? 1,
+                unit: row.string(4) ?? "",
+                categoryID: row.uuid(5),
+                scheduledWeekdays: self.decodeJSON([Int].self, from: row.string(6)) ?? [],
+                sortOrder: row.int(7) ?? 0,
+                isArchived: row.bool(8),
+                createdAt: row.date(9) ?? Date(),
+                updatedAt: row.date(10)
+            )
+        }
+    }
+
+    public func saveHabit(_ habit: Habit) throws {
+        try database.run("""
+            INSERT INTO habits (
+                id, name, kind, target_value, unit, category_id,
+                scheduled_weekdays_json, sort_order, is_archived,
+                created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                kind = excluded.kind,
+                target_value = excluded.target_value,
+                unit = excluded.unit,
+                category_id = excluded.category_id,
+                scheduled_weekdays_json = excluded.scheduled_weekdays_json,
+                sort_order = excluded.sort_order,
+                is_archived = excluded.is_archived,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(habit.id),
+            .text(habit.name),
+            .text(habit.kind.rawValue),
+            .double(habit.targetValue),
+            .text(habit.unit),
+            .uuid(habit.categoryID),
+            .text(encodeJSON(habit.scheduledWeekdays) ?? "[]"),
+            .integer(Int64(habit.sortOrder)),
+            .bool(habit.isArchived),
+            .date(habit.createdAt),
+            .date(habit.updatedAt)
+        ])
+    }
+
+    public func deleteHabit(id: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM habits WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "habit", recordID: id)
+        }
+    }
+
+    // MARK: - Habit Entries
+
+    public func fetchHabitEntries() throws -> [HabitEntry] {
+        try database.query("""
+            SELECT id, habit_id, day_key, value, is_skipped, is_failed, notes, updated_at
+            FROM habit_entries
+            ORDER BY day_key DESC;
+        """) { row in
+            HabitEntry(
+                id: row.uuid(0) ?? UUID(),
+                habitID: row.uuid(1) ?? UUID(),
+                dayKey: row.string(2) ?? "",
+                value: row.double(3) ?? 0,
+                isSkipped: row.bool(4),
+                isFailed: row.bool(5),
+                notes: row.string(6) ?? "",
+                updatedAt: row.date(7) ?? Date()
+            )
+        }
+    }
+
+    public func saveHabitEntry(_ entry: HabitEntry) throws {
+        try database.run("""
+            INSERT INTO habit_entries (
+                id, habit_id, day_key, value, is_skipped, is_failed, notes, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(habit_id, day_key) DO UPDATE SET
+                value = excluded.value,
+                is_skipped = excluded.is_skipped,
+                is_failed = excluded.is_failed,
+                notes = excluded.notes,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(entry.id),
+            .uuid(entry.habitID),
+            .text(entry.dayKey),
+            .double(entry.value),
+            .bool(entry.isSkipped),
+            .bool(entry.isFailed),
+            .text(entry.notes),
+            .date(entry.updatedAt)
+        ])
+    }
+
+    public func deleteHabitEntry(id: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM habit_entries WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "habit_entry", recordID: id)
         }
     }
 

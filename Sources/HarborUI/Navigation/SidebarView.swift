@@ -47,7 +47,7 @@ public struct SidebarView: View {
 
             // Primary navigation
             VStack(spacing: 3) {
-                ForEach([HarborSection.today, .calendar, .tasks, .timeBlocks]) { section in
+                ForEach([HarborSection.today, .calendar, .tasks, .habits, .timeBlocks]) { section in
                     navRow(section)
                 }
             }

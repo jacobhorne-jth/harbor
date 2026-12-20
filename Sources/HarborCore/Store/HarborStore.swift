@@ -24,6 +24,8 @@ public final class HarborStore {
     public private(set) var completionRecords: [TaskCompletionRecord] = []
     public private(set) var events: [CalendarEvent] = []
     public private(set) var timeBlocks: [TimeBlock] = []
+    public private(set) var habits: [Habit] = []
+    public private(set) var habitEntries: [HabitEntry] = []
     public var settings: AppSettings = .default
 
     public var lastError: String?
@@ -49,6 +51,8 @@ public final class HarborStore {
             completionRecords = try repository.fetchCompletionRecords()
             events = try repository.fetchEvents()
             timeBlocks = try repository.fetchTimeBlocks()
+            habits = try repository.fetchHabits()
+            habitEntries = try repository.fetchHabitEntries()
             settings = try repository.fetchSettings()
             lastError = nil
         } catch {
@@ -84,6 +88,14 @@ public final class HarborStore {
 
     public var activeTimeBlock: TimeBlock? {
         timeBlocks.first(where: { $0.isActive })
+    }
+
+    public var activeHabits: [Habit] {
+        habits.filter { !$0.isArchived }
+    }
+
+    public var archivedHabits: [Habit] {
+        habits.filter { $0.isArchived }
     }
 
     public var hiddenCategoryIDSet: Set<UUID> {
@@ -159,6 +171,7 @@ public final class HarborStore {
             tasks = try repository.fetchTasks()
             events = try repository.fetchEvents()
             timeBlocks = try repository.fetchTimeBlocks()
+            habits = try repository.fetchHabits()
             if settings.hiddenCategoryIDs.contains(id) {
                 settings.hiddenCategoryIDs.removeAll { $0 == id }
                 try repository.saveSettings(settings)
@@ -631,6 +644,148 @@ public final class HarborStore {
         }
     }
 
+    // MARK: - Habits
+
+    @discardableResult
+    public func createHabit(
+        name: String,
+        kind: HabitKind = .boolean,
+        targetValue: Double? = nil,
+        unit: String? = nil,
+        categoryID: UUID? = nil,
+        scheduledWeekdays: [Int] = [],
+        createdAt: Date = Date()
+    ) -> Habit? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let nextOrder = (habits.map(\.sortOrder).max() ?? -1) + 1
+        let habit = Habit(
+            name: trimmed,
+            kind: kind,
+            targetValue: targetValue,
+            unit: unit,
+            categoryID: categoryID,
+            scheduledWeekdays: scheduledWeekdays,
+            sortOrder: nextOrder,
+            createdAt: createdAt
+        )
+        persist {
+            try repository.saveHabit(habit)
+            habits = try repository.fetchHabits()
+        }
+        return habit
+    }
+
+    public func updateHabit(_ habit: Habit) {
+        var copy = habit
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveHabit(copy)
+            habits = try repository.fetchHabits()
+        }
+    }
+
+    public func archiveHabit(id: UUID, archived: Bool) {
+        guard var habit = habits.first(where: { $0.id == id }) else { return }
+        habit.isArchived = archived
+        updateHabit(habit)
+    }
+
+    public func deleteHabit(id: UUID) {
+        persist {
+            try repository.deleteHabit(id: id)
+            habits = try repository.fetchHabits()
+            habitEntries = try repository.fetchHabitEntries()
+        }
+    }
+
+    public func logHabitDay(
+        habitID: UUID,
+        date: Date,
+        value: Double,
+        isSkipped: Bool = false,
+        isFailed: Bool = false,
+        calendar: Calendar = .current
+    ) {
+        let key = HabitAnalytics.dayKey(for: date, calendar: calendar)
+        let existing = habitEntries.first { $0.habitID == habitID && $0.dayKey == key }
+        let entry = HabitEntry(
+            id: existing?.id ?? UUID(),
+            habitID: habitID,
+            dayKey: key,
+            value: max(0, value),
+            isSkipped: isSkipped,
+            isFailed: isFailed,
+            notes: existing?.notes ?? "",
+            updatedAt: Date()
+        )
+        persist {
+            try repository.saveHabitEntry(entry)
+            habitEntries = try repository.fetchHabitEntries()
+        }
+    }
+
+    public func clearHabitDay(habitID: UUID, date: Date, calendar: Calendar = .current) {
+        let key = HabitAnalytics.dayKey(for: date, calendar: calendar)
+        guard let existing = habitEntries.first(where: { $0.habitID == habitID && $0.dayKey == key }) else { return }
+        persist {
+            try repository.deleteHabitEntry(id: existing.id)
+            habitEntries = try repository.fetchHabitEntries()
+        }
+    }
+
+    /// Toggles/cycles a day cell on click so the habit grid feels instant and effortless.
+    public func cycleHabitDay(habitID: UUID, date: Date, now: Date = Date(), calendar: Calendar = .current) {
+        guard let habit = habits.first(where: { $0.id == habitID }) else { return }
+        let key = HabitAnalytics.dayKey(for: date, calendar: calendar)
+        let existing = habitEntries.first { $0.habitID == habitID && $0.dayKey == key }
+        let currentVal = existing?.value ?? 0
+
+        switch habit.kind {
+        case .boolean, .frequency:
+            if existing?.isSkipped == true {
+                clearHabitDay(habitID: habitID, date: date, calendar: calendar)
+            } else if currentVal >= 1 {
+                clearHabitDay(habitID: habitID, date: date, calendar: calendar)
+            } else {
+                logHabitDay(habitID: habitID, date: date, value: 1, calendar: calendar)
+            }
+
+        case .avoidance:
+            if existing?.isSkipped == true {
+                clearHabitDay(habitID: habitID, date: date, calendar: calendar)
+            } else if existing?.isFailed == true {
+                logHabitDay(habitID: habitID, date: date, value: 0, isSkipped: true, isFailed: false, calendar: calendar)
+            } else {
+                logHabitDay(habitID: habitID, date: date, value: 0, isSkipped: false, isFailed: true, calendar: calendar)
+            }
+
+        case .count, .quantity, .duration:
+            let step: Double = habit.kind == .duration ? 15 : 1
+            if existing?.isSkipped == true {
+                clearHabitDay(habitID: habitID, date: date, calendar: calendar)
+            } else if currentVal >= habit.targetValue {
+                clearHabitDay(habitID: habitID, date: date, calendar: calendar)
+            } else {
+                logHabitDay(habitID: habitID, date: date, value: min(habit.targetValue, currentVal + step), calendar: calendar)
+            }
+        }
+    }
+
+    public func toggleSkipHabitDay(habitID: UUID, date: Date, calendar: Calendar = .current) {
+        let key = HabitAnalytics.dayKey(for: date, calendar: calendar)
+        let existing = habitEntries.first { $0.habitID == habitID && $0.dayKey == key }
+        if existing?.isSkipped == true {
+            clearHabitDay(habitID: habitID, date: date, calendar: calendar)
+        } else {
+            logHabitDay(habitID: habitID, date: date, value: 0, isSkipped: true, isFailed: false, calendar: calendar)
+        }
+    }
+
+    public func habitEntries(for habitID: UUID) -> [HabitEntry] {
+        habitEntries.filter { $0.habitID == habitID }
+    }
+
     // MARK: - Export
 
     public func exportJSONData() throws -> Data {
@@ -643,6 +798,8 @@ public final class HarborStore {
             completionRecords: completionRecords,
             events: events,
             timeBlocks: timeBlocks,
+            habits: habits,
+            habitEntries: habitEntries,
             settings: settings
         )
         return try ExportService.encodeJSON(bundle)

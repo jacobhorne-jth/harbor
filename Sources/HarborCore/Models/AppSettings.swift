@@ -4,6 +4,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
     case today
     case calendar
     case tasks
+    case habits
     case timeBlocks
     case settings
 
@@ -14,6 +15,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
         case .today: return "Today"
         case .calendar: return "Calendar"
         case .tasks: return "Tasks"
+        case .habits: return "Habits"
         case .timeBlocks: return "Time Blocks"
         case .settings: return "Settings"
         }
@@ -24,6 +26,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
         case .today: return "sun.max"
         case .calendar: return "calendar"
         case .tasks: return "checkmark.circle"
+        case .habits: return "flame"
         case .timeBlocks: return "clock"
         case .settings: return "gearshape"
         }
