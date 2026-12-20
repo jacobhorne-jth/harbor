@@ -6,33 +6,44 @@ public struct CalendarView: View {
     @Bindable public var store: HarborStore
     @State private var mode: CalendarViewMode
     @State private var anchorDate: Date
+    @State private var showMiniSidebar: Bool = true
+    @State private var showingSearch: Bool = false
+    @State private var searchQuery: String = ""
+    @State private var pendingCreation: PendingSlotCreation? = nil
     @State private var editingEvent: EventDraft? = nil
     @State private var editingTask: TaskItem? = nil
-    @State private var showingFilters = false
     private let nowReference: Date?
 
     public init(
         store: HarborStore,
         initialMode: CalendarViewMode? = nil,
         initialDate: Date = Date(),
-        nowReference: Date? = nil
+        nowReference: Date? = nil,
+        initialPendingCreation: PendingSlotCreation? = nil
     ) {
         self.store = store
         self._mode = State(initialValue: initialMode ?? store.settings.defaultCalendarMode)
         self._anchorDate = State(initialValue: initialDate)
         self.nowReference = nowReference
+        self._pendingCreation = State(initialValue: initialPendingCreation)
     }
 
     public var body: some View {
         let now = nowReference ?? Date()
         let cal = Calendar.current
         let range = visibleRange(calendar: cal)
-        let occurrences = RecurrenceEngine.expandAll(
+        let expanded = RecurrenceEngine.expandAll(
             events: store.events,
             in: range,
             hiddenCategoryIDs: store.hiddenCategoryIDSet,
             calendar: cal
         )
+        let query = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+        let occurrences = query.isEmpty ? expanded : expanded.filter {
+            $0.event.title.localizedCaseInsensitiveContains(query)
+                || $0.event.location.localizedCaseInsensitiveContains(query)
+                || $0.event.notes.localizedCaseInsensitiveContains(query)
+        }
 
         VStack(spacing: 0) {
             toolbar
@@ -41,67 +52,93 @@ public struct CalendarView: View {
                 .fill(HarborTheme.border(colorScheme))
                 .frame(height: 1)
 
-            switch mode {
-            case .day:
-                TimeGridView(
-                    store: store,
-                    days: [cal.startOfDay(for: anchorDate)],
-                    occurrences: occurrences,
-                    nowReference: now,
-                    onCreateRange: { start, end in
-                        openNewEvent(start: start, end: end)
-                    },
-                    onSelectEvent: { event in
-                        editingEvent = EventDraft(event: event, isNew: false)
-                    },
-                    onSelectTask: { task in
-                        editingTask = task
-                    }
-                )
+            HStack(spacing: 0) {
+                if showMiniSidebar {
+                    CalendarMiniSidebar(
+                        store: store,
+                        anchorDate: $anchorDate,
+                        nowReference: now
+                    )
+                    .transition(.move(edge: .leading).combined(with: .opacity))
 
-            case .week:
-                let days = CalendarLayout.weekDays(containing: anchorDate, weekStartsOn: store.settings.weekStartsOn, calendar: cal)
-                TimeGridView(
-                    store: store,
-                    days: days,
-                    occurrences: occurrences,
-                    nowReference: now,
-                    onCreateRange: { start, end in
-                        openNewEvent(start: start, end: end)
-                    },
-                    onSelectEvent: { event in
-                        editingEvent = EventDraft(event: event, isNew: false)
-                    },
-                    onSelectTask: { task in
-                        editingTask = task
-                    }
-                )
+                    Rectangle()
+                        .fill(HarborTheme.border(colorScheme))
+                        .frame(width: 1)
+                }
 
-            case .month:
-                MonthGridView(
-                    store: store,
-                    anchorDate: anchorDate,
-                    occurrences: occurrences,
-                    nowReference: now,
-                    onSelectDay: { day in
-                        anchorDate = day
-                        mode = .day
-                    },
-                    onSelectEvent: { event in
-                        editingEvent = EventDraft(event: event, isNew: false)
-                    }
-                )
+                Group {
+                    switch mode {
+                    case .day:
+                        TimeGridView(
+                            store: store,
+                            days: [cal.startOfDay(for: anchorDate)],
+                            occurrences: occurrences,
+                            nowReference: now,
+                            pendingCreation: $pendingCreation,
+                            onCreateSlot: { start, end, idx in
+                                startPendingSlot(start: start, end: end, dayIndex: idx, totalDays: 1)
+                            },
+                            onSelectEvent: { event in
+                                pendingCreation = nil
+                                editingEvent = EventDraft(event: event, isNew: false)
+                            },
+                            onSelectTask: { task in
+                                editingTask = task
+                            },
+                            onSavePending: commitPendingCreation,
+                            onMoreOptionsPending: expandPendingToFullEditor
+                        )
 
-            case .agenda:
-                AgendaListView(
-                    store: store,
-                    startDate: anchorDate,
-                    occurrences: occurrences,
-                    nowReference: now,
-                    onSelectEvent: { event in
-                        editingEvent = EventDraft(event: event, isNew: false)
+                    case .week:
+                        let days = CalendarLayout.weekDays(containing: anchorDate, weekStartsOn: store.settings.weekStartsOn, calendar: cal)
+                        TimeGridView(
+                            store: store,
+                            days: days,
+                            occurrences: occurrences,
+                            nowReference: now,
+                            pendingCreation: $pendingCreation,
+                            onCreateSlot: { start, end, idx in
+                                startPendingSlot(start: start, end: end, dayIndex: idx, totalDays: days.count)
+                            },
+                            onSelectEvent: { event in
+                                pendingCreation = nil
+                                editingEvent = EventDraft(event: event, isNew: false)
+                            },
+                            onSelectTask: { task in
+                                editingTask = task
+                            },
+                            onSavePending: commitPendingCreation,
+                            onMoreOptionsPending: expandPendingToFullEditor
+                        )
+
+                    case .month:
+                        MonthGridView(
+                            store: store,
+                            anchorDate: anchorDate,
+                            occurrences: occurrences,
+                            nowReference: now,
+                            onSelectDay: { day in
+                                anchorDate = day
+                                mode = .day
+                            },
+                            onSelectEvent: { event in
+                                editingEvent = EventDraft(event: event, isNew: false)
+                            }
+                        )
+
+                    case .agenda:
+                        AgendaListView(
+                            store: store,
+                            startDate: anchorDate,
+                            occurrences: occurrences,
+                            nowReference: now,
+                            onSelectEvent: { event in
+                                editingEvent = EventDraft(event: event, isNew: false)
+                            }
+                        )
                     }
-                )
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .sheet(item: $editingEvent) { draft in
@@ -114,38 +151,83 @@ public struct CalendarView: View {
     }
 
     private var toolbar: some View {
-        HStack(spacing: 14) {
-            Text(periodTitle)
-                .font(.system(size: 22, weight: .bold))
-                .tracking(-0.35)
-                .frame(minWidth: 180, alignment: .leading)
+        HStack(spacing: 12) {
+            Button {
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    showMiniSidebar.toggle()
+                }
+            } label: {
+                Image(systemName: "sidebar.left")
+                    .font(.system(size: 13.5, weight: .medium))
+            }
+            .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+            .help("Toggle mini calendar")
 
-            HStack(spacing: 4) {
+            Button("Today") {
+                anchorDate = nowReference ?? Date()
+            }
+            .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+
+            HStack(spacing: 2) {
                 Button {
                     shift(direction: -1)
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 10)
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
-
-                Button("Today") {
-                    anchorDate = nowReference ?? Date()
-                }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                .buttonStyle(.plain)
 
                 Button {
                     shift(direction: 1)
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 12, weight: .semibold))
-                        .frame(width: 10)
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                .buttonStyle(.plain)
             }
 
+            Text(periodTitle)
+                .font(.system(size: 21, weight: .semibold))
+                .tracking(-0.3)
+                .frame(minWidth: 160, alignment: .leading)
+
             Spacer()
+
+            if showingSearch {
+                HarborInputBox(height: 30) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                        TextField("Search events", text: $searchQuery)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13))
+                        Button {
+                            searchQuery = ""
+                            showingSearch = false
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .frame(width: 200)
+            } else {
+                Button {
+                    showingSearch = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13, weight: .medium))
+                }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                .help("Search events")
+            }
 
             HarborSegmentedControl(
                 options: CalendarViewMode.allCases,
@@ -156,39 +238,21 @@ public struct CalendarView: View {
                 store.updateSettings { $0.defaultCalendarMode = newMode }
             }
 
-            if !store.activeCategories.isEmpty {
-                Button {
-                    showingFilters.toggle()
-                } label: {
-                    Image(systemName: store.hiddenCategoryIDSet.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
-                        .font(.system(size: 13.5, weight: .medium))
-                }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
-                .help("Filter categories")
-                .popover(isPresented: $showingFilters, arrowEdge: .bottom) {
-                    VStack(alignment: .leading, spacing: 10) {
-                        ForEach(store.activeCategories) { cat in
-                            let visible = !store.hiddenCategoryIDSet.contains(cat.id)
-                            Toggle(isOn: Binding(
-                                get: { visible },
-                                set: { _ in store.toggleCategoryVisibility(cat.id) }
-                            )) {
-                                HStack(spacing: 8) {
-                                    CategoryDot(colorHex: cat.colorHex, size: 9)
-                                    Text(cat.name).font(.system(size: 13.5))
-                                }
-                            }
-                        }
-                    }
-                    .padding(14)
-                    .frame(minWidth: 180)
-                }
-            }
-
             Button {
                 let cal = Calendar.current
-                let base = cal.date(bySettingHour: 9, minute: 0, second: 0, of: anchorDate) ?? anchorDate
-                openNewEvent(start: base, end: base.addingTimeInterval(3600))
+                let base = cal.date(bySettingHour: 10, minute: 0, second: 0, of: anchorDate) ?? anchorDate
+                if mode == .week || mode == .day {
+                    let days = mode == .week
+                        ? CalendarLayout.weekDays(containing: anchorDate, weekStartsOn: store.settings.weekStartsOn, calendar: cal)
+                        : [cal.startOfDay(for: anchorDate)]
+                    let idx = days.firstIndex { cal.isDate($0, inSameDayAs: anchorDate) } ?? 0
+                    startPendingSlot(start: base, end: base.addingTimeInterval(3600), dayIndex: idx, totalDays: days.count)
+                } else {
+                    editingEvent = EventDraft(
+                        event: CalendarEvent(title: "", startAt: base, endAt: base.addingTimeInterval(3600)),
+                        isNew: true
+                    )
+                }
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "plus")
@@ -199,8 +263,8 @@ public struct CalendarView: View {
             .buttonStyle(HarborPrimaryButtonStyle())
             .help("New event")
         }
-        .padding(.horizontal, 22)
-        .padding(.vertical, 13)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .background(HarborTheme.panelBackground(colorScheme))
     }
 
@@ -217,7 +281,10 @@ public struct CalendarView: View {
             if cal.component(.month, from: first) == cal.component(.month, from: last) {
                 return HarborTheme.monthYearFormatter.string(from: first)
             }
-            return "\(HarborTheme.monthDayFormatter.string(from: first)) – \(HarborTheme.monthDayFormatter.string(from: last))"
+            let year = cal.component(.year, from: last)
+            let f1 = DateFormatter()
+            f1.setLocalizedDateFormatFromTemplate("MMM")
+            return "\(f1.string(from: first)) – \(f1.string(from: last)) \(year)"
         case .month:
             return HarborTheme.monthYearFormatter.string(from: anchorDate)
         case .agenda:
@@ -259,11 +326,80 @@ public struct CalendarView: View {
         }
     }
 
-    private func openNewEvent(start: Date, end: Date) {
-        editingEvent = EventDraft(
-            event: CalendarEvent(title: "", startAt: start, endAt: end),
-            isNew: true
-        )
+    private func startPendingSlot(start: Date, end: Date, dayIndex: Int, totalDays: Int) {
+        withAnimation(.easeInOut(duration: 0.14)) {
+            pendingCreation = PendingSlotCreation(
+                startAt: start,
+                endAt: end,
+                categoryID: store.activeCategories.first?.id,
+                dayIndex: dayIndex,
+                totalDays: totalDays
+            )
+        }
+    }
+
+    private func commitPendingCreation() {
+        guard let pending = pendingCreation else { return }
+        let title = pending.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalTitle = title.isEmpty ? "(No title)" : title
+
+        switch pending.kind {
+        case .event:
+            store.createEvent(
+                title: finalTitle,
+                notes: pending.notes,
+                location: pending.location,
+                startAt: pending.startAt,
+                endAt: pending.endAt,
+                isAllDay: false,
+                categoryID: pending.categoryID,
+                recurrence: pending.recurrence,
+                reminderMinutes: pending.reminderMinutes
+            )
+        case .task:
+            store.createTask(
+                title: finalTitle,
+                notes: pending.notes,
+                listType: .haveToDo,
+                categoryID: pending.categoryID,
+                scheduledDate: pending.startAt,
+                scheduledHasTime: true,
+                recurrence: pending.recurrence
+            )
+        }
+        pendingCreation = nil
+    }
+
+    private func expandPendingToFullEditor() {
+        guard let pending = pendingCreation else { return }
+        pendingCreation = nil
+        if pending.kind == .event {
+            editingEvent = EventDraft(
+                event: CalendarEvent(
+                    title: pending.title,
+                    notes: pending.notes,
+                    location: pending.location,
+                    startAt: pending.startAt,
+                    endAt: pending.endAt,
+                    isAllDay: false,
+                    categoryID: pending.categoryID,
+                    recurrence: pending.recurrence,
+                    reminderMinutes: pending.reminderMinutes
+                ),
+                isNew: true
+            )
+        } else {
+            let task = store.createTask(
+                title: pending.title.isEmpty ? "New task" : pending.title,
+                notes: pending.notes,
+                listType: .haveToDo,
+                categoryID: pending.categoryID,
+                scheduledDate: pending.startAt,
+                scheduledHasTime: true,
+                recurrence: pending.recurrence
+            )
+            editingTask = task
+        }
     }
 }
 

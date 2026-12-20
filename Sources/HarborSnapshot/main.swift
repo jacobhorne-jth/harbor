@@ -102,6 +102,7 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
     )
     _ = store.createEvent(
         title: "Literature seminar",
+        location: "SSL 152",
         startAt: at(0, hour: 14, minute: 0),
         endAt: at(0, hour: 15, minute: 15),
         categoryID: research.id
@@ -121,6 +122,7 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
     )
     _ = store.createEvent(
         title: "Reading group",
+        location: "DBH 1100",
         startAt: at(-1, hour: 11, minute: 0),
         endAt: at(-1, hour: 12, minute: 0),
         categoryID: research.id
@@ -279,6 +281,29 @@ private func mainAsync() throws {
     let wideURL = outputDir.appendingPathComponent("today-wide-light.png")
     try renderPNG(view: wideRoot, size: CGSize(width: 1480, height: 860), appearance: .aqua, outputURL: wideURL)
     print("Wrote \(wideURL.path)")
+
+    // Calendar floating quick-create popover snapshot
+    let previewPending = PendingSlotCreation(
+        startAt: cal.date(bySettingHour: 11, minute: 0, second: 0, of: now) ?? now,
+        endAt: cal.date(bySettingHour: 12, minute: 30, second: 0, of: now) ?? now,
+        categoryID: store.activeCategories.first?.id,
+        dayIndex: 4,
+        totalDays: 7
+    )
+    store.updateSettings { $0.defaultCalendarMode = .week }
+    for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
+        let popoverView = CalendarView(
+            store: store,
+            initialMode: .week,
+            initialDate: now,
+            nowReference: now,
+            initialPendingCreation: previewPending
+        )
+        .environment(\.colorScheme, swiftScheme)
+        let url = outputDir.appendingPathComponent("calendar-popover-\(schemeLabel).png")
+        try renderPNG(view: popoverView, size: size, appearance: nsAppearance, outputURL: url)
+        print("Wrote \(url.path)")
+    }
 
     // Menu bar popover snapshot
     for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {

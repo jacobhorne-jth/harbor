@@ -40,13 +40,14 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Added custom rounded macOS app icon (`Assets/AppIcon.icns` and `Assets/AppIcon-1024.png`) wired into `scripts/build-app.sh` and `build/Harbor.app/Contents/Info.plist`.
-- Removed the `H Harbor` monogram header from `SidebarView` so navigation starts cleanly at `+ New`.
-- Refined `TimeGridView`, `MonthGridView`, and `CalendarView` to match Google Calendar's visual grammar (`GMT` label, short header/hour ticks, clean 1-hour grid lines, `44pt` `#1A73E8` today badge, solid event blocks, flush `#EA4335` current-time indicator).
+- Added collapsible `CalendarMiniSidebar` (mini month grid, colored category visibility checkboxes, Tasks overlay toggle).
+- Added floating `QuickEventPopover` modeled after Google Calendar's quick-create card with live `"(No title)"` preview tile on the grid (`Event / Task`, time/repeat, location, notes, category dot, reminder, `More options`, `Save`).
+- Updated `TimeGridView` with dark ink text on soft-saturated tiles, compact Google Calendar time strings (`9:30 – 10:50am`), location line, cascading overlap layout, and short timezone abbreviation (`PT`).
+- Added calendar toolbar search and mini-sidebar toggle.
 
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
 - `swift test` passed 29/29 tests across 7 suites.
-- Inspected updated Light/Dark snapshots for Calendar (Week, Month) and Today.
-- Verified `Assets/AppIcon.icns` (`1024×1024` macOS icon) embedded and ad-hoc signed inside `build/Harbor.app`.
+- Inspected updated Light/Dark snapshots for Calendar (Week, Month, Popover).
+- Rebuilt and ad-hoc signed `build/Harbor.app` with `Assets/AppIcon.icns`.
