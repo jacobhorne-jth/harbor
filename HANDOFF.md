@@ -40,14 +40,13 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Replaced stock macOS styling and system blue with Harbor's warm paper/obsidian palette and deep ink primary controls (`#1C1C1F` light / `#EEECE9` dark).
-- Added custom `HarborPrimaryButtonStyle`, `HarborSecondaryButtonStyle`, `HarborSegmentedControl`, and `HarborInputBox` primitives in `HarborPanel.swift`.
-- Scaled the entire desktop interface up for comfortable reading and input (`244pt` sidebar with `H` monogram and prominent `New ⌘N` button, `46pt` panel headers, `14.5–15pt` rows, `20pt` checkboxes, `46–48pt` inline add inputs, `64pt/hour` calendar grid, `1320×840` default window).
-- Applied structured `HarborPanel` organization consistently across `Today`, `Tasks`, `Calendar`, `Time Blocks`, `Settings`, and editor sheets.
+- Added custom rounded macOS app icon (`Assets/AppIcon.icns` and `Assets/AppIcon-1024.png`) wired into `scripts/build-app.sh` and `build/Harbor.app/Contents/Info.plist`.
+- Removed the `H Harbor` monogram header from `SidebarView` so navigation starts cleanly at `+ New`.
+- Refined `TimeGridView`, `MonthGridView`, and `CalendarView` to match Google Calendar's visual grammar (`GMT` label, short header/hour ticks, clean 1-hour grid lines, `44pt` `#1A73E8` today badge, solid event blocks, flush `#EA4335` current-time indicator).
 
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
 - `swift test` passed 29/29 tests across 7 suites.
-- Inspected updated Light/Dark snapshots for Today, Tasks, Calendar Week, Time Blocks, Settings, and empty states.
-- Rebuilt and ad-hoc signed `build/Harbor.app`.
+- Inspected updated Light/Dark snapshots for Calendar (Week, Month) and Today.
+- Verified `Assets/AppIcon.icns` (`1024×1024` macOS icon) embedded and ad-hoc signed inside `build/Harbor.app`.

@@ -39,18 +39,19 @@ public struct MonthGridView: View {
         let headerBg = HarborTheme.panelHeaderBackground(colorScheme)
         let gridBorder = HarborTheme.border(colorScheme)
 
+        let gcalAccent = Color(red: 0.102, green: 0.451, blue: 0.910) // #1A73E8
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(headerWeekdays, id: \.self) { label in
                     Text(label)
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .tracking(0.4)
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.5)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 9)
+                        .padding(.vertical, 10)
                 }
             }
-            .background(headerBg)
+            .background(panelBg)
 
             Rectangle()
                 .fill(gridBorder)
@@ -69,10 +70,10 @@ public struct MonthGridView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text("\(cal.component(.day, from: day))")
-                                    .font(.system(size: 13, weight: isToday ? .bold : .medium).monospacedDigit())
-                                    .foregroundStyle(isToday ? HarborTheme.inkOnPrimary(colorScheme) : (inMonth ? Color.primary : Color.secondary.opacity(0.45)))
+                                    .font(.system(size: 13, weight: isToday ? .semibold : .medium).monospacedDigit())
+                                    .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color.secondary.opacity(0.45)))
                                     .frame(width: 28, height: 28)
-                                    .background(isToday ? HarborTheme.inkPrimary(colorScheme) : Color.clear, in: Circle())
+                                    .background(isToday ? gcalAccent : Color.clear, in: Circle())
                                 Spacer()
                             }
 

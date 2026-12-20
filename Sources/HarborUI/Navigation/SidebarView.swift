@@ -19,28 +19,6 @@ public struct SidebarView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // App wordmark
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 4)
-                    .fill(HarborTheme.inkPrimary(colorScheme))
-                    .frame(width: 22, height: 22)
-                    .overlay {
-                        Text("H")
-                            .font(.system(size: 12.5, weight: .bold))
-                            .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
-                    }
-
-                Text("Harbor")
-                    .font(.system(size: 16.5, weight: .bold))
-                    .tracking(-0.3)
-                    .foregroundStyle(.primary)
-
-                Spacer()
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 18)
-            .padding(.bottom, 16)
-
             // Prominent New button
             Button(action: onQuickAdd) {
                 HStack(spacing: 8) {
@@ -64,6 +42,7 @@ public struct SidebarView: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 12)
+            .padding(.top, 18)
             .padding(.bottom, 18)
 
             // Primary navigation

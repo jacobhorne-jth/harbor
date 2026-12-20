@@ -201,7 +201,7 @@ public struct CalendarView: View {
         }
         .padding(.horizontal, 22)
         .padding(.vertical, 13)
-        .background(HarborTheme.panelHeaderBackground(colorScheme))
+        .background(HarborTheme.panelBackground(colorScheme))
     }
 
     private var periodTitle: String {
