@@ -46,6 +46,7 @@ public struct TasksView: View {
     @State private var labelFilterID: UUID? = nil
     @State private var newTaskInput: String = ""
     @State private var editingTask: TaskItem? = nil
+    @State private var schedulingTask: TaskItem? = nil
     @State private var draggingTaskID: UUID? = nil
 
     public init(store: HarborStore, initialFilter: TasksFilter = .haveToDo) {
@@ -65,6 +66,9 @@ public struct TasksView: View {
         }
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
+        }
+        .sheet(item: $schedulingTask) { task in
+            ScheduleTaskSheet(store: store, task: task)
         }
     }
 
@@ -231,6 +235,7 @@ public struct TasksView: View {
                                     categoriesByID: store.categoriesByID,
                                     labelsByID: store.labelsByID,
                                     showListTag: showListTag,
+                                    hasLinkedEvent: linkedTaskIDs.contains(task.id),
                                     onToggleComplete: {
                                         store.toggleTaskCompletion(id: task.id)
                                     },
@@ -246,8 +251,7 @@ public struct TasksView: View {
                                         )
                                     },
                                     onScheduleOnCalendar: {
-                                        let slot = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
-                                        store.scheduleTaskOnCalendar(taskID: task.id, startAt: slot, durationMinutes: 60)
+                                        schedulingTask = task
                                     },
                                     onMoveToList: { newList in
                                         var copy = task
@@ -489,6 +493,9 @@ public struct TasksView: View {
         store.tasks.filter { $0.isActive && $0.listType == list }.count
     }
     private var trashCount: Int { store.tasks.filter(\.isTrashed).count }
+    private var linkedTaskIDs: Set<UUID> {
+        Set(store.events.compactMap(\.linkedTaskID))
+    }
 
     private func addInlineTask() {
         let trimmed = newTaskInput.trimmingCharacters(in: .whitespacesAndNewlines)

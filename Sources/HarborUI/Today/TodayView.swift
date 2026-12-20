@@ -11,6 +11,7 @@ public struct TodayView: View {
 
     @State private var inlineTaskInput = ""
     @State private var editingTask: TaskItem? = nil
+    @State private var schedulingTask: TaskItem? = nil
     @State private var editingEvent: CalendarEvent? = nil
 
     public init(
@@ -85,6 +86,9 @@ public struct TodayView: View {
         }
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
+        }
+        .sheet(item: $schedulingTask) { task in
+            ScheduleTaskSheet(store: store, task: task, initialDate: nowReference ?? Date())
         }
         .sheet(item: $editingEvent) { event in
             EventEditorSheet(store: store, event: event, isNew: false)
@@ -212,11 +216,13 @@ public struct TodayView: View {
     }
 
     private func todayTaskRow(_ task: TaskItem, now: Date) -> some View {
-        TaskRowView(
+        let isScheduledEvent = store.events.contains { $0.linkedTaskID == task.id }
+        return TaskRowView(
             task: task,
             categoriesByID: store.categoriesByID,
             labelsByID: store.labelsByID,
             isCompact: true,
+            hasLinkedEvent: isScheduledEvent,
             nowReference: now,
             onToggleComplete: {
                 store.toggleTaskCompletion(id: task.id, now: now)
@@ -233,10 +239,7 @@ public struct TodayView: View {
                 )
             },
             onScheduleOnCalendar: {
-                let cal = Calendar.current
-                let nextHour = cal.date(byAdding: .hour, value: 1, to: now) ?? now
-                let slot = cal.date(bySettingHour: cal.component(.hour, from: nextHour), minute: 0, second: 0, of: nextHour) ?? nextHour
-                store.scheduleTaskOnCalendar(taskID: task.id, startAt: slot, durationMinutes: 60)
+                schedulingTask = task
             },
             onMoveToList: { newList in
                 var copy = task

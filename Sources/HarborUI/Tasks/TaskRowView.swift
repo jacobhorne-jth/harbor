@@ -7,6 +7,7 @@ public struct TaskRowView: View {
     public let labelsByID: [UUID: HarborLabel]
     public var showListTag: Bool = false
     public var isCompact: Bool = false
+    public var hasLinkedEvent: Bool = false
     public var nowReference: Date = Date()
     public let onToggleComplete: () -> Void
     public let onSelect: () -> Void
@@ -26,6 +27,7 @@ public struct TaskRowView: View {
         labelsByID: [UUID: HarborLabel] = [:],
         showListTag: Bool = false,
         isCompact: Bool = false,
+        hasLinkedEvent: Bool = false,
         nowReference: Date = Date(),
         onToggleComplete: @escaping () -> Void,
         onSelect: @escaping () -> Void,
@@ -42,6 +44,7 @@ public struct TaskRowView: View {
         self.labelsByID = labelsByID
         self.showListTag = showListTag
         self.isCompact = isCompact
+        self.hasLinkedEvent = hasLinkedEvent
         self.nowReference = nowReference
         self.onToggleComplete = onToggleComplete
         self.onSelect = onSelect
@@ -96,6 +99,13 @@ public struct TaskRowView: View {
                         Text("\(done)/\(task.subtasks.count)")
                             .font(.caption2.monospacedDigit())
                             .foregroundStyle(.secondary)
+                    }
+
+                    if hasLinkedEvent {
+                        Image(systemName: "calendar.circle")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Color.accentColor.opacity(0.8))
+                            .help("Scheduled on calendar")
                     }
                 }
 
