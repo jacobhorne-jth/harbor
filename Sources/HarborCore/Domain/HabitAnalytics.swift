@@ -17,6 +17,15 @@ public enum HabitAnalytics {
         return String(format: "%04d-%02d-%02d", y, m, d)
     }
 
+    private static func date(fromDayKey key: String, calendar: Calendar) -> Date? {
+        let parts = key.split(separator: "-")
+        guard parts.count == 3,
+              let y = Int(parts[0]),
+              let m = Int(parts[1]),
+              let d = Int(parts[2]) else { return nil }
+        return calendar.date(from: DateComponents(year: y, month: m, day: d))
+    }
+
     public static func recentDays(count: Int, endingAt endDate: Date = Date(), calendar: Calendar = .current) -> [Date] {
         let end = calendar.startOfDay(for: endDate)
         return (0..<max(1, count)).reversed().compactMap { offset in
@@ -137,6 +146,16 @@ public enum HabitAnalytics {
         let todayStart = calendar.startOfDay(for: now)
         let createdStart = calendar.startOfDay(for: habit.createdAt)
 
+        let earliestStart: Date = {
+            var earliest = createdStart
+            for key in map.keys {
+                if let parsed = date(fromDayKey: key, calendar: calendar), parsed < earliest {
+                    earliest = parsed
+                }
+            }
+            return earliest
+        }()
+
         if habit.kind == .frequency {
             let target = max(1, Int(habit.targetValue.rounded()))
             var streak = 0
@@ -145,7 +164,7 @@ public enum HabitAnalytics {
             for _ in 0..<104 {
                 let weekDays = CalendarLayout.weekDays(containing: cursor, weekStartsOn: weekStartsOn, calendar: calendar)
                 guard let weekEnd = weekDays.last else { break }
-                if weekEnd < createdStart { break }
+                if weekEnd < earliestStart { break }
                 let done = weekDays.reduce(0) { acc, d in
                     acc + ((map[dayKey(for: d, calendar: calendar)]?.value ?? 0) >= 1 ? 1 : 0)
                 }
@@ -166,9 +185,11 @@ public enum HabitAnalytics {
         var streak = 0
         var cursor = todayStart
 
-        // Walk backward up to 365 days; allow today to be pending without breaking yesterday's streak.
+        // Walk backward up to 365 days; allow today to be pending without breaking yesterday's streak,
+        // and include explicitly backfilled entries logged before createdAt.
         for offset in 0..<366 {
-            if cursor < createdStart { break }
+            let key = dayKey(for: cursor, calendar: calendar)
+            if cursor < createdStart && map[key] == nil { break }
             let st = status(for: habit, on: cursor, entriesByDay: map, now: now, calendar: calendar)
             switch st {
             case .completed:

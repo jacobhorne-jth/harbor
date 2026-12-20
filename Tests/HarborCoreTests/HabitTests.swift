@@ -101,4 +101,26 @@ struct HabitTests {
         store.logHabitDay(habitID: habit.id, date: day(-1, from: now, calendar: cal), value: 1, calendar: cal)
         #expect(HabitAnalytics.currentStreak(for: habit, entries: store.habitEntries(for: habit.id), now: now, calendar: cal) == 3)
     }
+
+    @Test @MainActor func backfillingBeforeCreatedAtCountsTowardStreak() throws {
+        let cal = makeCalendar()
+        // Created after midnight on Sunday Dec 20, 2026
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 2))!
+        let repo = try HarborRepository.openInMemory()
+        let store = HarborStore(repository: repo)
+        let steps = store.createHabit(name: "10k steps", kind: .boolean, createdAt: now)!
+
+        // Mark Saturday Dec 19 (before createdAt) complete -> streak must be 1, not 0
+        store.logHabitDay(habitID: steps.id, date: day(-1, from: now, calendar: cal), value: 1, calendar: cal)
+        #expect(HabitAnalytics.currentStreak(for: steps, entries: store.habitEntries(for: steps.id), now: now, calendar: cal) == 1)
+
+        // Also backfill Friday Dec 18 -> streak becomes 2
+        store.logHabitDay(habitID: steps.id, date: day(-2, from: now, calendar: cal), value: 1, calendar: cal)
+        #expect(HabitAnalytics.currentStreak(for: steps, entries: store.habitEntries(for: steps.id), now: now, calendar: cal) == 2)
+
+        // Avoidance habit created Sunday Dec 20, explicitly marked clean on Saturday Dec 19 -> streak 1
+        let avoid = store.createHabit(name: "No SYSCS", kind: .avoidance, createdAt: now)!
+        store.logHabitDay(habitID: avoid.id, date: day(-1, from: now, calendar: cal), value: 1, isSkipped: false, isFailed: false, calendar: cal)
+        #expect(HabitAnalytics.currentStreak(for: avoid, entries: store.habitEntries(for: avoid.id), now: now, calendar: cal) == 1)
+    }
 }

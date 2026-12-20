@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 36 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 37 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -49,6 +49,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
 - Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
 - Fixed a 99% CPU launch hang caused by `TimelineView(.periodic)` inside `MenuBarExtra`'s `label:` triggering a synchronous `MenuBarExtraController.updateButton` layout loop on macOS 27.2; replaced it with a lightweight `1s` `.task` ticker and plain monospaced timer text.
+- Fixed `HabitAnalytics.currentStreak` so explicitly backfilled days logged *before* a habit's `createdAt` timestamp (e.g., logging Saturday after midnight on Sunday) count immediately toward daily and weekly streaks; added regression test `backfillingBeforeCreatedAtCountsTowardStreak`.
 - Rewrote `HabitsView` to a minimal focused layout: removed redundant inner header, legend strip, `7/14/30 Days` range picker, table headers, and `30D` column; each row now shows a one-click today check/progress ring, habit name (with only active progress like `5/8` or `0/4 wk`), a crisp 7-day history strip (`< >` / `Today` week navigation and full right-click entry editing), and the streak.
 - Locked `TodayView` desktop `Tasks`, `Schedule`, and `Habits` into fixed, full-height aligned boxes (`fillsHeight` on `HarborPanel`, eliminating the floating gap above `Habits`) and filtered Today's `Habits` panel to uncompleted habits only (`.pending`, `.partial`, `.missed`), showing a quiet `All done for today` state when finished.
 - Fixed `HarborTheme.eventFillColor` to use each category's true color directly (removing the saturation cap and 22% white blend that turned red into dusty pink), so calendar tiles, quick-card swatches, sidebar checkboxes, and category pickers match 1:1 with crisp `#131418` dark ink.
