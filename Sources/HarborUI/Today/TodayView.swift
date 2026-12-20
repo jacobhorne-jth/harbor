@@ -72,23 +72,26 @@ public struct TodayView: View {
 
                     GeometryReader { panelsGeo in
                         let colWidth = panelsGeo.size.width
+                        let totalHeight = max(320, panelsGeo.size.height)
                         let hasHabits = !store.activeHabits.isEmpty
+                        let panelGap: CGFloat = 18
+                        let scheduleHeight = hasHabits ? (totalHeight - panelGap) * 0.52 : totalHeight
+                        let habitsHeight = (totalHeight - panelGap) - scheduleHeight
+
                         HStack(alignment: .top, spacing: 20) {
                             tasksPanel(snapshot: snapshot, now: now, scrollsInternally: true)
-                                .frame(width: (colWidth - 20) * 0.58, alignment: .topLeading)
-                                .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
+                                .frame(width: (colWidth - 20) * 0.58, height: totalHeight, alignment: .topLeading)
 
-                            VStack(alignment: .leading, spacing: 18) {
+                            VStack(alignment: .leading, spacing: panelGap) {
                                 schedulePanel(snapshot: snapshot, now: now, scrollsInternally: true)
-                                    .frame(maxHeight: hasHabits ? panelsGeo.size.height * 0.52 : panelsGeo.size.height, alignment: .topLeading)
+                                    .frame(height: scheduleHeight, alignment: .topLeading)
 
                                 if hasHabits {
                                     habitsPanel(now: now, scrollsInternally: true)
-                                        .frame(maxHeight: panelsGeo.size.height * 0.48, alignment: .topLeading)
+                                        .frame(height: habitsHeight, alignment: .topLeading)
                                 }
                             }
-                            .frame(width: (colWidth - 20) * 0.42, alignment: .topLeading)
-                            .frame(maxHeight: panelsGeo.size.height, alignment: .topLeading)
+                            .frame(width: (colWidth - 20) * 0.42, height: totalHeight, alignment: .topLeading)
                         }
                     }
                     .frame(maxHeight: .infinity)
@@ -257,27 +260,31 @@ public struct TodayView: View {
         return HarborPanel(
             title: "Tasks",
             count: totalCount,
+            fillsHeight: scrollsInternally,
             trailing: {
                 HarborPanelAction("All", systemImage: "chevron.right", action: onOpenTasks)
             }
         ) {
             VStack(alignment: .leading, spacing: 0) {
-                if !snapshot.hasTasks {
-                    HarborEmptyState(
-                        systemImage: "checkmark.circle",
-                        title: "No tasks for today"
-                    )
-                    .frame(minHeight: 196)
-                } else if scrollsInternally {
-                    ViewThatFits(in: .vertical) {
-                        taskRowsContent(snapshot: snapshot, now: now)
+                Group {
+                    if !snapshot.hasTasks {
+                        HarborEmptyState(
+                            systemImage: "checkmark.circle",
+                            title: "No tasks for today"
+                        )
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(minHeight: scrollsInternally ? 0 : 180)
+                    } else if scrollsInternally {
                         ScrollView(showsIndicators: true) {
                             taskRowsContent(snapshot: snapshot, now: now)
+                                .frame(maxWidth: .infinity, alignment: .topLeading)
                         }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    } else {
+                        taskRowsContent(snapshot: snapshot, now: now)
                     }
-                } else {
-                    taskRowsContent(snapshot: snapshot, now: now)
                 }
+                .frame(maxWidth: .infinity, maxHeight: scrollsInternally ? .infinity : nil, alignment: .topLeading)
 
                 // Anchored inline task creation bar
                 Rectangle()
@@ -418,6 +425,7 @@ public struct TodayView: View {
         return HarborPanel(
             title: "Schedule",
             count: snapshot.agenda.count,
+            fillsHeight: scrollsInternally,
             trailing: {
                 HarborPanelAction("Calendar", systemImage: "chevron.right", action: onOpenCalendar)
             }
@@ -429,14 +437,14 @@ public struct TodayView: View {
                     actionTitle: "New event",
                     action: { openNewEvent(now: now) }
                 )
-                .frame(minHeight: 245)
+                .frame(maxWidth: .infinity, maxHeight: scrollsInternally ? .infinity : nil)
+                .frame(minHeight: scrollsInternally ? 0 : 180)
             } else if scrollsInternally {
-                ViewThatFits(in: .vertical) {
+                ScrollView(showsIndicators: true) {
                     agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
-                    ScrollView(showsIndicators: true) {
-                        agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
-                    }
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
                 agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
             }
@@ -534,23 +542,37 @@ public struct TodayView: View {
     // MARK: - Habits Panel (Compact Today Check-In)
 
     private func habitsPanel(now: Date, scrollsInternally: Bool) -> some View {
-        let active = store.activeHabits
+        let cal = Calendar.current
+        let remaining = store.activeHabits.filter { habit in
+            let entries = store.habitEntries(for: habit.id)
+            let entryMap = HabitAnalytics.entryMap(for: habit.id, in: entries)
+            let todayStatus = HabitAnalytics.status(for: habit, on: now, entriesByDay: entryMap, now: now, calendar: cal)
+            return todayStatus == .pending || todayStatus == .partial || todayStatus == .missed
+        }
+
         return HarborPanel(
             title: "Habits",
-            count: active.count,
+            count: remaining.count,
+            fillsHeight: scrollsInternally,
             trailing: {
                 HarborPanelAction("All", systemImage: "chevron.right", action: onOpenHabits)
             }
         ) {
-            if scrollsInternally {
-                ViewThatFits(in: .vertical) {
-                    compactHabitRows(active, now: now)
-                    ScrollView(showsIndicators: true) {
-                        compactHabitRows(active, now: now)
-                    }
+            if remaining.isEmpty {
+                HarborEmptyState(
+                    systemImage: "checkmark.circle",
+                    title: "All done for today"
+                )
+                .frame(maxWidth: .infinity, maxHeight: scrollsInternally ? .infinity : nil)
+                .frame(minHeight: scrollsInternally ? 0 : 120)
+            } else if scrollsInternally {
+                ScrollView(showsIndicators: true) {
+                    compactHabitRows(remaining, now: now)
+                        .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                compactHabitRows(active, now: now)
+                compactHabitRows(remaining, now: now)
             }
         }
     }

@@ -7,17 +7,20 @@ public struct HarborPanel<Trailing: View, Content: View>: View {
 
     public let title: String
     public var count: Int? = nil
+    public var fillsHeight: Bool = false
     public let trailing: Trailing
     public let content: Content
 
     public init(
         title: String,
         count: Int? = nil,
+        fillsHeight: Bool = false,
         @ViewBuilder trailing: () -> Trailing = { EmptyView() },
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.count = count
+        self.fillsHeight = fillsHeight
         self.trailing = trailing()
         self.content = content()
     }
@@ -59,7 +62,11 @@ public struct HarborPanel<Trailing: View, Content: View>: View {
                 .frame(height: 1)
 
             content
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: fillsHeight ? .infinity : nil,
+                    alignment: fillsHeight ? .topLeading : .leading
+                )
                 .background(HarborTheme.panelBackground(colorScheme))
         }
         .clipShape(RoundedRectangle(cornerRadius: HarborTheme.panelRadius))
