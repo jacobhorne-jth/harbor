@@ -27,10 +27,14 @@ public struct TaskEditorView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     TextField("Task title", text: $draft.title)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 16, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 8)
-                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
+                        .font(.system(size: 17, weight: .semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                                .strokeBorder(HarborTheme.hairline, lineWidth: 1)
+                        )
 
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .textFieldStyle(.plain)
@@ -238,20 +242,21 @@ public struct TaskEditorView: View {
                 Spacer()
 
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
 
                 Button("Save") {
                     save()
                     dismiss()
                 }
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
                 .disabled(draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 22)
+            .padding(.vertical, 14)
         }
-        .frame(width: 480, height: 560)
+        .frame(width: 540, height: 600)
     }
 
     private func fieldLabel(_ text: String) -> some View {

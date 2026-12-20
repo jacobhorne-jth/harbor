@@ -89,6 +89,7 @@ public struct StartTimeBlockSheet: View {
 
             HStack {
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Start") {
@@ -100,12 +101,12 @@ public struct StartTimeBlockSheet: View {
                     )
                     dismiss()
                 }
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
         }
-        .padding(20)
-        .frame(width: 420)
+        .padding(24)
+        .frame(width: 480)
     }
 
     private var activeTasks: [TaskItem] {

@@ -40,13 +40,14 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Rebuilt `TimeGridView`, `MonthGridView`, `AgendaListView`, and `CalendarView` with solid Google Calendar-style surfaces, opaque category-colored event blocks with white text, half-hour grid lines, exact Y-centered hour labels, and a non-occluding current-time indicator.
-- Fixed `HarborStripPanel` and calendar day-header vertical sizing with `.fixedSize(horizontal: false, vertical: true)`.
-- Added structured-minimalism `HarborTheme` tokens and `HarborPanel` components powering `TodayView` and `AgendaListView`.
+- Replaced stock macOS styling and system blue with Harbor's warm paper/obsidian palette and deep ink primary controls (`#1C1C1F` light / `#EEECE9` dark).
+- Added custom `HarborPrimaryButtonStyle`, `HarborSecondaryButtonStyle`, `HarborSegmentedControl`, and `HarborInputBox` primitives in `HarborPanel.swift`.
+- Scaled the entire desktop interface up for comfortable reading and input (`244pt` sidebar with `H` monogram and prominent `New ⌘N` button, `46pt` panel headers, `14.5–15pt` rows, `20pt` checkboxes, `46–48pt` inline add inputs, `64pt/hour` calendar grid, `1320×840` default window).
+- Applied structured `HarborPanel` organization consistently across `Today`, `Tasks`, `Calendar`, `Time Blocks`, `Settings`, and editor sheets.
 
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
 - `swift test` passed 29/29 tests across 7 suites.
-- Inspected updated Light/Dark snapshots for Calendar (Week, Month, Agenda) and Today.
+- Inspected updated Light/Dark snapshots for Today, Tasks, Calendar Week, Time Blocks, Settings, and empty states.
 - Rebuilt and ad-hoc signed `build/Harbor.app`.

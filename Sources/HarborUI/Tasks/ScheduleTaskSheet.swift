@@ -64,6 +64,7 @@ public struct ScheduleTaskSheet: View {
 
             HStack {
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
 
                 Spacer()
@@ -76,11 +77,11 @@ public struct ScheduleTaskSheet: View {
                     )
                     dismiss()
                 }
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
         }
-        .padding(20)
-        .frame(width: 360)
+        .padding(24)
+        .frame(width: 420)
     }
 }

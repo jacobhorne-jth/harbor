@@ -69,10 +69,10 @@ public struct MonthGridView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text("\(cal.component(.day, from: day))")
-                                    .font(.system(size: 11.5, weight: isToday ? .semibold : .medium).monospacedDigit())
-                                    .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color.secondary.opacity(0.45)))
-                                    .frame(width: 24, height: 24)
-                                    .background(isToday ? Color.accentColor : Color.clear, in: Circle())
+                                    .font(.system(size: 13, weight: isToday ? .bold : .medium).monospacedDigit())
+                                    .foregroundStyle(isToday ? HarborTheme.inkOnPrimary(colorScheme) : (inMonth ? Color.primary : Color.secondary.opacity(0.45)))
+                                    .frame(width: 28, height: 28)
+                                    .background(isToday ? HarborTheme.inkPrimary(colorScheme) : Color.clear, in: Circle())
                                 Spacer()
                             }
 

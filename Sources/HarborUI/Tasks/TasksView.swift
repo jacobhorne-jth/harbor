@@ -40,6 +40,7 @@ public enum TasksFilter: Hashable, Identifiable {
 }
 
 public struct TasksView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     @State private var selectedFilter: TasksFilter
     @State private var searchText: String = ""
@@ -59,11 +60,12 @@ public struct TasksView: View {
             filterSidebar
 
             Rectangle()
-                .fill(HarborTheme.hairline)
+                .fill(HarborTheme.border(colorScheme))
                 .frame(width: 1)
 
             mainListPane
         }
+        .background(HarborTheme.canvasBackground(colorScheme))
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
         }
@@ -74,39 +76,53 @@ public struct TasksView: View {
 
     private var filterSidebar: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 filterRow(.inbox, icon: "tray", count: inboxCount)
                 filterRow(.today, icon: "sun.max", count: todayCount)
                 filterRow(.upcoming, icon: "calendar", count: upcomingCount)
 
-                Divider().opacity(0.4).padding(.vertical, 6).padding(.horizontal, 8)
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
 
                 filterRow(.haveToDo, icon: "checkmark.circle", count: listCount(.haveToDo))
                 filterRow(.wantToDo, icon: "sparkles", count: listCount(.wantToDo))
 
                 if !store.activeCategories.isEmpty {
-                    Divider().opacity(0.4).padding(.vertical, 6).padding(.horizontal, 8)
-
-                    Text("Categories")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
+                        .padding(.vertical, 8)
                         .padding(.horizontal, 10)
-                        .padding(.bottom, 2)
+
+                    Text("CATEGORIES")
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 12)
+                        .padding(.bottom, 4)
 
                     ForEach(store.activeCategories) { category in
                         categoryFilterRow(category)
                     }
                 }
 
-                Divider().opacity(0.4).padding(.vertical, 6).padding(.horizontal, 8)
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
 
                 filterRow(.completed, icon: "clock.arrow.circlepath", count: nil)
                 filterRow(.trash, icon: "trash", count: trashCount == 0 ? nil : trashCount)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 14)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 18)
         }
-        .frame(width: 184)
+        .frame(width: 216)
+        .background(HarborTheme.panelHeaderBackground(colorScheme))
     }
 
     private func filterRow(_ filter: TasksFilter, icon: String, count: Int?) -> some View {
@@ -114,25 +130,32 @@ public struct TasksView: View {
         return Button {
             selectedFilter = filter
         } label: {
-            HStack(spacing: 8) {
+            HStack(spacing: 10) {
                 Image(systemName: icon)
-                    .font(.system(size: 12))
+                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
-                    .frame(width: 16)
+                    .frame(width: 18)
                 Text(filter.title(categoriesByID: store.categoriesByID))
-                    .font(.system(size: 12.5, weight: isSelected ? .medium : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.82))
+                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.78))
                     .lineLimit(1)
                 Spacer()
                 if let count, count > 0 {
                     Text("\(count)")
-                        .font(.caption2.monospacedDigit())
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(isSelected ? Color.primary.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(
+                isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
+                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                    .strokeBorder(isSelected ? HarborTheme.border(colorScheme) : Color.clear, lineWidth: 1)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -145,91 +168,99 @@ public struct TasksView: View {
         return Button {
             selectedFilter = filter
         } label: {
-            HStack(spacing: 8) {
-                CategoryDot(colorHex: category.colorHex, size: 7)
-                    .frame(width: 16)
+            HStack(spacing: 10) {
+                CategoryDot(colorHex: category.colorHex, size: 8)
+                    .frame(width: 18)
                 Text(category.name)
-                    .font(.system(size: 12.5, weight: isSelected ? .medium : .regular))
+                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.78))
                     .lineLimit(1)
                 Spacer()
                 if count > 0 {
                     Text("\(count)")
-                        .font(.caption2.monospacedDigit())
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(isSelected ? Color.primary.opacity(0.07) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+            .padding(.horizontal, 10)
+            .frame(height: 34)
+            .background(
+                isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
+                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                    .strokeBorder(isSelected ? HarborTheme.border(colorScheme) : Color.clear, lineWidth: 1)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
 
     private var mainListPane: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            // Header
-            HStack(spacing: 12) {
-                Text(selectedFilter.title(categoriesByID: store.categoriesByID))
-                    .font(.system(size: 20, weight: .semibold))
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                // Header
+                HStack(spacing: 12) {
+                    Text(selectedFilter.title(categoriesByID: store.categoriesByID))
+                        .font(.system(size: 25, weight: .bold))
+                        .tracking(-0.4)
 
-                Spacer()
+                    Spacer()
 
-                if !store.labels.isEmpty && selectedFilter != .completed && selectedFilter != .trash {
-                    Picker("Label", selection: $labelFilterID) {
-                        Text("All labels").tag(Optional<UUID>.none)
-                        ForEach(store.labels) { label in
-                            Text(label.name).tag(Optional(label.id))
+                    if !store.labels.isEmpty && selectedFilter != .completed && selectedFilter != .trash {
+                        Picker("Label", selection: $labelFilterID) {
+                            Text("All labels").tag(Optional<UUID>.none)
+                            ForEach(store.labels) { label in
+                                Text(label.name).tag(Optional(label.id))
+                            }
+                        }
+                        .labelsHidden()
+                        .controlSize(.large)
+                        .frame(width: 140)
+                    }
+
+                    HarborInputBox(height: 34) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "magnifyingglass")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                            TextField("Search", text: $searchText)
+                                .textFieldStyle(.plain)
+                                .font(.system(size: 13.5))
                         }
                     }
-                    .labelsHidden()
-                    .frame(width: 120)
-                }
+                    .frame(width: 200)
 
-                TextField("Search", text: $searchText)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(width: 170)
-
-                if selectedFilter == .trash && trashCount > 0 {
-                    Button("Empty Trash", role: .destructive) {
-                        store.emptyTrash()
+                    if selectedFilter == .trash && trashCount > 0 {
+                        Button("Empty Trash", role: .destructive) {
+                            store.emptyTrash()
+                        }
+                        .buttonStyle(HarborSecondaryButtonStyle(compact: true))
                     }
-                    .font(.caption)
                 }
 
-                if store.canUndo {
-                    Button {
-                        store.undo()
-                    } label: {
-                        Image(systemName: "arrow.uturn.backward")
-                            .font(.caption)
-                    }
-                    .help(store.nextUndoLabel.map { "Undo \($0)" } ?? "Undo")
+                // Inline task creation bar
+                if selectedFilter != .completed && selectedFilter != .trash {
+                    inlineAddBar
                 }
-            }
-            .padding(.horizontal, 24)
-            .padding(.top, 20)
-            .padding(.bottom, 12)
 
-            // Inline task creation bar
-            if selectedFilter != .completed && selectedFilter != .trash {
-                inlineAddBar
-                    .padding(.horizontal, 24)
-                    .padding(.bottom, 10)
-            }
-
-            Divider().opacity(0.55)
-
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
+                // Structured panel list
+                let items = filteredTasks
+                HarborPanel(
+                    title: selectedFilter.title(categoriesByID: store.categoriesByID),
+                    count: selectedFilter == .completed ? nil : items.count
+                ) {
                     if selectedFilter == .completed {
                         completedHistoryContent
+                    } else if items.isEmpty {
+                        HarborEmptyState(
+                            systemImage: "checkmark.circle",
+                            title: "No tasks here"
+                        )
                     } else {
-                        let items = filteredTasks
-                        if items.isEmpty {
-                            emptyState
-                        } else {
-                            ForEach(items) { task in
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(Array(items.enumerated()), id: \.element.id) { idx, task in
                                 TaskRowView(
                                     task: task,
                                     categoriesByID: store.categoriesByID,
@@ -279,6 +310,7 @@ public struct TasksView: View {
                                         }
                                     }
                                 )
+                                .padding(.horizontal, 10)
                                 .onDrag {
                                     draggingTaskID = task.id
                                     return NSItemProvider(object: task.id.uuidString as NSString)
@@ -295,53 +327,57 @@ public struct TasksView: View {
                                     )
                                 )
 
-                                Divider().opacity(0.4).padding(.leading, 38)
+                                if idx < items.count - 1 {
+                                    Rectangle()
+                                        .fill(HarborTheme.borderSubtle(colorScheme))
+                                        .frame(height: 1)
+                                        .padding(.leading, 50)
+                                }
                             }
                         }
                     }
                 }
-                .padding(.horizontal, 18)
-                .padding(.vertical, 8)
             }
+            .padding(.horizontal, 32)
+            .padding(.vertical, 28)
+            .frame(maxWidth: 960, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
     }
 
     private var inlineAddBar: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                TextField("Add task", text: $newTaskInput)
-                    .textFieldStyle(.plain)
-                    .font(.body)
-                    .onSubmit(addInlineTask)
-                if !newTaskInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Button("Add", action: addInlineTask)
-                        .font(.caption.weight(.medium))
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.small)
+        VStack(alignment: .leading, spacing: 6) {
+            HarborInputBox(height: 46) {
+                HStack(spacing: 10) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                    TextField("Add a task (e.g. Review notes tomorrow)...", text: $newTaskInput)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 14.5))
+                        .onSubmit(addInlineTask)
+                    if !newTaskInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        Button("Add", action: addInlineTask)
+                            .buttonStyle(HarborPrimaryButtonStyle())
+                    }
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 6))
 
             let parsed = NaturalDateParser.parse(newTaskInput)
             if !newTaskInput.isEmpty && (parsed.scheduledDate != nil || parsed.recurrence != nil) {
-                HStack(spacing: 10) {
+                HStack(spacing: 12) {
                     if let d = parsed.scheduledDate {
                         Text(HarborTheme.shortDateLabel(d, hasTime: parsed.scheduledHasTime))
-                            .font(.caption2)
-                            .foregroundStyle(Color.accentColor)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .foregroundStyle(HarborTheme.subtleAccent)
                     }
                     if let r = parsed.recurrence {
                         Text(r.shortLabel)
-                            .font(.caption2)
+                            .font(.system(size: 12.5))
                             .foregroundStyle(.secondary)
                     }
                 }
-                .padding(.leading, 10)
+                .padding(.leading, 4)
             }
         }
     }
@@ -349,64 +385,72 @@ public struct TasksView: View {
     @ViewBuilder
     private var completedHistoryContent: some View {
         let completedTasks = filteredTasks
-        if !completedTasks.isEmpty {
-            ForEach(completedTasks) { task in
-                TaskRowView(
-                    task: task,
-                    categoriesByID: store.categoriesByID,
-                    labelsByID: store.labelsByID,
-                    onToggleComplete: { store.toggleTaskCompletion(id: task.id) },
-                    onSelect: { editingTask = task },
-                    onDelete: { store.moveTaskToTrash(id: task.id) }
-                )
-                Divider().opacity(0.4).padding(.leading, 38)
-            }
-        }
-
         let records = store.completionRecords.filter { rec in
             searchText.isEmpty || rec.taskTitle.localizedCaseInsensitiveContains(searchText)
         }
-        if !records.isEmpty {
-            Text("History")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.top, completedTasks.isEmpty ? 4 : 18)
-                .padding(.bottom, 6)
-
-            ForEach(records.prefix(50)) { record in
-                HStack(spacing: 10) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(record.taskTitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    if let catID = record.categoryID, let cat = store.categoriesByID[catID] {
-                        CategoryDotLabel(category: cat, font: .caption2)
-                    }
-                    Text(HarborTheme.shortDateLabel(record.completedAt, hasTime: true))
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 6)
-                Divider().opacity(0.35)
-            }
-        }
 
         if completedTasks.isEmpty && records.isEmpty {
-            emptyState
-        }
-    }
+            HarborEmptyState(
+                systemImage: "clock.arrow.circlepath",
+                title: "No completed tasks"
+            )
+        } else {
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(Array(completedTasks.enumerated()), id: \.element.id) { idx, task in
+                    TaskRowView(
+                        task: task,
+                        categoriesByID: store.categoriesByID,
+                        labelsByID: store.labelsByID,
+                        onToggleComplete: { store.toggleTaskCompletion(id: task.id) },
+                        onSelect: { editingTask = task },
+                        onDelete: { store.moveTaskToTrash(id: task.id) }
+                    )
+                    .padding(.horizontal, 10)
+                    if idx < completedTasks.count - 1 {
+                        Rectangle()
+                            .fill(HarborTheme.borderSubtle(colorScheme))
+                            .frame(height: 1)
+                            .padding(.leading, 50)
+                    }
+                }
 
-    private var emptyState: some View {
-        Text("No tasks")
-            .font(.callout)
-            .foregroundStyle(.tertiary)
-            .frame(maxWidth: .infinity, alignment: .center)
-            .padding(.top, 48)
+                if !records.isEmpty {
+                    Text("HISTORY")
+                        .font(.system(size: 11, weight: .semibold))
+                        .tracking(0.5)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(HarborTheme.controlSurface(colorScheme).opacity(0.6))
+
+                    ForEach(Array(records.prefix(50).enumerated()), id: \.element.id) { idx, record in
+                        HStack(spacing: 12) {
+                            Image(systemName: "checkmark.circle.fill")
+                                .font(.system(size: 13))
+                                .foregroundStyle(.secondary)
+                            Text(record.taskTitle)
+                                .font(.system(size: 14))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            if let catID = record.categoryID, let cat = store.categoriesByID[catID] {
+                                CategoryDotLabel(category: cat, font: .system(size: 12))
+                            }
+                            Text(HarborTheme.shortDateLabel(record.completedAt, hasTime: true))
+                                .font(.system(size: 12).monospacedDigit())
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 10)
+                        .padding(.horizontal, 18)
+                        if idx < min(50, records.count) - 1 {
+                            Rectangle()
+                                .fill(HarborTheme.borderSubtle(colorScheme))
+                                .frame(height: 1)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - Filtering

@@ -3,6 +3,7 @@ import Charts
 import HarborCore
 
 public struct TimeBlocksView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
 
     @State private var preset: TimeRangePreset = .week
@@ -44,7 +45,7 @@ public struct TimeBlocksView: View {
         )
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
+            VStack(alignment: .leading, spacing: 18) {
                 header
 
                 if let activeBlock = store.activeTimeBlock {
@@ -65,15 +66,16 @@ public struct TimeBlocksView: View {
 
                 rangeBar
 
-                summarySection(summary)
+                summaryPanel(summary)
 
-                Divider().opacity(0.6)
-
-                historySection(completedInRange, calendar: cal)
+                historyPanel(completedInRange, calendar: cal)
             }
-            .frame(maxWidth: 880, alignment: .leading)
-            .padding(28)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 28)
+            .frame(maxWidth: HarborTheme.contentMaxWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
+        .background(HarborTheme.canvasBackground(colorScheme))
         .sheet(isPresented: $showingStartSheet) {
             StartTimeBlockSheet(store: store)
         }
@@ -85,7 +87,8 @@ public struct TimeBlocksView: View {
     private var header: some View {
         HStack(spacing: 12) {
             Text("Time Blocks")
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: 27, weight: .bold))
+                .tracking(-0.5)
 
             Spacer()
 
@@ -95,59 +98,61 @@ public struct TimeBlocksView: View {
                 let manual = TimeBlock(startedAt: start, endedAt: end, adjustedDurationSeconds: 3600)
                 editingDraft = BlockDraft(block: manual, isNew: true)
             }
+            .buttonStyle(HarborSecondaryButtonStyle())
 
             Button {
                 showingStartSheet = true
             } label: {
-                Label("Start", systemImage: "play.fill")
+                HStack(spacing: 6) {
+                    Image(systemName: "play.fill")
+                        .font(.system(size: 11))
+                    Text("Start")
+                }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(HarborPrimaryButtonStyle())
         }
     }
 
     private var rangeBar: some View {
-        HStack(spacing: 12) {
-            Picker("", selection: $preset) {
-                ForEach(TimeRangePreset.allCases) { item in
-                    Text(item.displayName).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 240)
+        HStack(spacing: 14) {
+            HarborSegmentedControl(
+                options: TimeRangePreset.allCases,
+                selection: $preset,
+                title: { $0.displayName }
+            )
 
             if preset == .custom {
                 DatePicker("", selection: $customStart, displayedComponents: .date)
                     .labelsHidden()
+                    .controlSize(.large)
                 Text("–").foregroundStyle(.secondary)
                 DatePicker("", selection: $customEnd, displayedComponents: .date)
                     .labelsHidden()
+                    .controlSize(.large)
             } else {
-                HStack(spacing: 2) {
+                HStack(spacing: 4) {
                     Button { shift(direction: -1) } label: {
                         Image(systemName: "chevron.left")
-                            .font(.caption.weight(.semibold))
-                            .frame(width: 24, height: 22)
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 10)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
 
                     Button("Today") {
                         anchorDate = nowReference ?? Date()
                     }
-                    .controlSize(.small)
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
 
                     Button { shift(direction: 1) } label: {
                         Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .frame(width: 24, height: 22)
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 10)
                     }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
                 }
 
                 Text(rangeTitle)
-                    .font(.callout)
+                    .font(.system(size: 14, weight: .medium))
                     .foregroundStyle(.secondary)
             }
 
@@ -155,117 +160,132 @@ public struct TimeBlocksView: View {
         }
     }
 
-    private func summarySection(_ summary: TimeBlockSummary) -> some View {
-        HStack(alignment: .top, spacing: 28) {
-            // Total + Category Breakdown
-            VStack(alignment: .leading, spacing: 14) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(TimeBlockAnalytics.formatCompactDuration(summary.totalSeconds))
-                        .font(.system(size: 28, weight: .semibold).monospacedDigit())
-                    Text("\(summary.blockCount) \(summary.blockCount == 1 ? "block" : "blocks")")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                }
+    private func summaryPanel(_ summary: TimeBlockSummary) -> some View {
+        HarborPanel(title: "Summary", count: summary.blockCount) {
+            HStack(alignment: .top, spacing: 32) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(TimeBlockAnalytics.formatCompactDuration(summary.totalSeconds))
+                            .font(.system(size: 34, weight: .bold).monospacedDigit())
+                            .tracking(-0.6)
+                        Text("\(summary.blockCount) \(summary.blockCount == 1 ? "block" : "blocks")")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                    }
 
-                if summary.byCategory.isEmpty {
-                    Text("No tracked time")
-                        .font(.callout)
-                        .foregroundStyle(.tertiary)
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        ForEach(summary.byCategory) { item in
-                            let color = item.category.map { Color(harborHex: $0.colorHex) } ?? Color.secondary
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack {
-                                    CategoryDotLabel(
-                                        category: item.category,
-                                        fallbackText: "Uncategorized",
-                                        font: .callout
-                                    )
-                                    Spacer()
-                                    Text(TimeBlockAnalytics.formatCompactDuration(item.totalSeconds))
-                                        .font(.callout.monospacedDigit())
-                                    Text("\(Int((item.percentage * 100).rounded()))%")
-                                        .font(.caption.monospacedDigit())
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 34, alignment: .trailing)
-                                }
-
-                                GeometryReader { geo in
-                                    ZStack(alignment: .leading) {
-                                        RoundedRectangle(cornerRadius: 2.5)
-                                            .fill(Color.primary.opacity(0.06))
-                                        RoundedRectangle(cornerRadius: 2.5)
-                                            .fill(color.opacity(0.8))
-                                            .frame(width: max(3, geo.size.width * item.percentage))
+                    if summary.byCategory.isEmpty {
+                        Text("No tracked time in this range")
+                            .font(.system(size: 14))
+                            .foregroundStyle(.secondary)
+                    } else {
+                        VStack(alignment: .leading, spacing: 11) {
+                            ForEach(summary.byCategory) { item in
+                                let color = item.category.map { Color(harborHex: $0.colorHex) } ?? HarborTheme.subtleAccent
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack {
+                                        CategoryDotLabel(
+                                            category: item.category,
+                                            fallbackText: "Uncategorized",
+                                            font: .system(size: 13.5, weight: .medium)
+                                        )
+                                        Spacer()
+                                        Text(TimeBlockAnalytics.formatCompactDuration(item.totalSeconds))
+                                            .font(.system(size: 13.5, weight: .semibold).monospacedDigit())
+                                        Text("\(Int((item.percentage * 100).rounded()))%")
+                                            .font(.system(size: 12.5).monospacedDigit())
+                                            .foregroundStyle(.secondary)
+                                            .frame(width: 40, alignment: .trailing)
                                     }
-                                }
-                                .frame(height: 5)
-                            }
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
 
-            // Daily distribution chart when range > 1 day
-            if summary.dailyTotals.count > 1 && summary.totalSeconds > 0 {
-                Chart(summary.dailyTotals) { entry in
-                    BarMark(
-                        x: .value("Day", entry.day, unit: .day),
-                        y: .value("Hours", Double(entry.totalSeconds) / 3600.0)
-                    )
-                    .foregroundStyle(Color.accentColor.opacity(0.75))
-                    .cornerRadius(3)
-                }
-                .chartXAxis {
-                    AxisMarks(values: .stride(by: .day, count: summary.dailyTotals.count > 10 ? 5 : 1)) { value in
-                        if let date = value.as(Date.self) {
-                            AxisValueLabel {
-                                Text(summary.dailyTotals.count > 10 ? "\(Calendar.current.component(.day, from: date))" : HarborTheme.weekdayShortFormatter.string(from: date))
-                                    .font(.caption2)
+                                    GeometryReader { geo in
+                                        ZStack(alignment: .leading) {
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .fill(HarborTheme.controlSurface(colorScheme))
+                                            RoundedRectangle(cornerRadius: 3)
+                                                .fill(color)
+                                                .frame(width: max(4, geo.size.width * item.percentage))
+                                        }
+                                    }
+                                    .frame(height: 7)
+                                }
                             }
                         }
                     }
                 }
-                .chartYAxis {
-                    AxisMarks(position: .leading) { value in
-                        if let hours = value.as(Double.self) {
-                            AxisValueLabel {
-                                Text("\(Int(hours))h")
-                                    .font(.caption2.monospacedDigit())
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if summary.dailyTotals.count > 1 && summary.totalSeconds > 0 {
+                    Chart(summary.dailyTotals) { entry in
+                        BarMark(
+                            x: .value("Day", entry.day, unit: .day),
+                            y: .value("Hours", Double(entry.totalSeconds) / 3600.0)
+                        )
+                        .foregroundStyle(HarborTheme.inkPrimary(colorScheme).opacity(colorScheme == .dark ? 0.85 : 0.80))
+                        .cornerRadius(3)
+                    }
+                    .chartXAxis {
+                        AxisMarks(values: .stride(by: .day, count: summary.dailyTotals.count > 10 ? 5 : 1)) { value in
+                            if let date = value.as(Date.self) {
+                                AxisValueLabel {
+                                    Text(summary.dailyTotals.count > 10 ? "\(Calendar.current.component(.day, from: date))" : HarborTheme.weekdayShortFormatter.string(from: date))
+                                        .font(.system(size: 11.5))
+                                }
                             }
                         }
-                        AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5))
-                            .foregroundStyle(HarborTheme.hairline)
                     }
+                    .chartYAxis {
+                        AxisMarks(position: .leading) { value in
+                            if let hours = value.as(Double.self) {
+                                AxisValueLabel {
+                                    Text("\(Int(hours))h")
+                                        .font(.system(size: 11.5).monospacedDigit())
+                                }
+                            }
+                            AxisGridLine(stroke: StrokeStyle(lineWidth: 1))
+                                .foregroundStyle(HarborTheme.borderSubtle(colorScheme))
+                        }
+                    }
+                    .frame(width: 360, height: 170)
                 }
-                .frame(width: 320, height: 150)
             }
+            .padding(22)
         }
     }
 
-    private func historySection(_ blocks: [TimeBlock], calendar: Calendar) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+    private func historyPanel(_ blocks: [TimeBlock], calendar: Calendar) -> some View {
+        HarborPanel(title: "History", count: blocks.count) {
             if blocks.isEmpty {
-                Text("No completed blocks in range")
-                    .font(.callout)
-                    .foregroundStyle(.tertiary)
-                    .padding(.vertical, 20)
+                HarborEmptyState(
+                    systemImage: "clock",
+                    title: "No completed blocks"
+                )
             } else {
                 let grouped = Dictionary(grouping: blocks) { calendar.startOfDay(for: $0.startedAt) }
                 let days = grouped.keys.sorted(by: >)
 
-                ForEach(days, id: \.self) { day in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(HarborTheme.fullDayFormatter.string(from: day))
-                            .font(.caption.weight(.semibold))
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(days.enumerated()), id: \.element) { dayIdx, day in
+                        Text(HarborTheme.fullDayFormatter.string(from: day).uppercased())
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .tracking(0.5)
                             .foregroundStyle(.secondary)
-                            .padding(.bottom, 4)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(HarborTheme.controlSurface(colorScheme).opacity(0.65))
 
-                        ForEach(grouped[day] ?? []) { block in
+                        Rectangle()
+                            .fill(HarborTheme.borderSubtle(colorScheme))
+                            .frame(height: 1)
+
+                        let dayBlocks = grouped[day] ?? []
+                        ForEach(Array(dayBlocks.enumerated()), id: \.element.id) { idx, block in
                             historyRow(block)
-                            Divider().opacity(0.4)
+                            if idx < dayBlocks.count - 1 || dayIdx < days.count - 1 {
+                                Rectangle()
+                                    .fill(HarborTheme.borderSubtle(colorScheme))
+                                    .frame(height: 1)
+                            }
                         }
                     }
                 }
@@ -281,17 +301,17 @@ public struct TimeBlocksView: View {
         let effective = TimeBlockAnalytics.formatCompactDuration(block.effectiveDurationSeconds())
         let isAdjusted = block.adjustedDurationSeconds != nil && block.adjustedDurationSeconds != block.rawElapsedSeconds()
 
-        return HStack(spacing: 12) {
-            Circle()
+        return HStack(spacing: 14) {
+            RoundedRectangle(cornerRadius: 1.5)
                 .fill(color)
-                .frame(width: 7, height: 7)
+                .frame(width: 3, height: 28)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(block.displayTitle(categoriesByID: store.categoriesByID))
-                    .font(.body)
+                    .font(.system(size: 14.5, weight: .medium))
                 if let category, !block.activityName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(category.name)
-                        .font(.caption2)
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -299,23 +319,23 @@ public struct TimeBlocksView: View {
             Spacer()
 
             Text("\(startText) – \(endText)")
-                .font(.caption.monospacedDigit())
+                .font(.system(size: 13).monospacedDigit())
                 .foregroundStyle(.secondary)
 
             HStack(spacing: 3) {
                 Text(effective)
-                    .font(.callout.monospacedDigit().weight(.medium))
+                    .font(.system(size: 14.5, weight: .semibold).monospacedDigit())
                 if isAdjusted {
                     Text("*")
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .help("Adjusted from \(TimeBlockAnalytics.formatCompactDuration(block.rawElapsedSeconds()))")
                 }
             }
-            .frame(minWidth: 58, alignment: .trailing)
+            .frame(minWidth: 68, alignment: .trailing)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 6)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 18)
         .contentShape(Rectangle())
         .onTapGesture {
             editingDraft = BlockDraft(block: block, isNew: false)

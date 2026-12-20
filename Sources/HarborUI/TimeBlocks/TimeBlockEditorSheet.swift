@@ -157,18 +157,19 @@ public struct TimeBlockEditorSheet: View {
                 Spacer()
 
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
 
                 Button("Save") {
                     save()
                     dismiss()
                 }
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .keyboardShortcut(.defaultAction)
-                .buttonStyle(.borderedProminent)
             }
         }
-        .padding(20)
-        .frame(width: 440)
+        .padding(24)
+        .frame(width: 500)
     }
 
     private var rawElapsed: Int {

@@ -114,48 +114,44 @@ public struct CalendarView: View {
     }
 
     private var toolbar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
             Text(periodTitle)
-                .font(.system(size: 19, weight: .semibold))
-                .frame(minWidth: 160, alignment: .leading)
+                .font(.system(size: 22, weight: .bold))
+                .tracking(-0.35)
+                .frame(minWidth: 180, alignment: .leading)
 
-            HStack(spacing: 2) {
+            HStack(spacing: 4) {
                 Button {
                     shift(direction: -1)
                 } label: {
                     Image(systemName: "chevron.left")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 26, height: 24)
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 10)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
 
                 Button("Today") {
                     anchorDate = nowReference ?? Date()
                 }
-                .controlSize(.small)
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
 
                 Button {
                     shift(direction: 1)
                 } label: {
                     Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .frame(width: 26, height: 24)
+                        .font(.system(size: 12, weight: .semibold))
+                        .frame(width: 10)
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
             }
 
             Spacer()
 
-            Picker("", selection: $mode) {
-                ForEach(CalendarViewMode.allCases) { item in
-                    Text(item.displayName).tag(item)
-                }
-            }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            .frame(width: 240)
+            HarborSegmentedControl(
+                options: CalendarViewMode.allCases,
+                selection: $mode,
+                title: { $0.displayName }
+            )
             .onChange(of: mode) { _, newMode in
                 store.updateSettings { $0.defaultCalendarMode = newMode }
             }
@@ -164,26 +160,28 @@ public struct CalendarView: View {
                 Button {
                     showingFilters.toggle()
                 } label: {
-                    Image(systemName: store.hiddenCategoryIDSet.isEmpty ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                    Image(systemName: store.hiddenCategoryIDSet.isEmpty ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill")
+                        .font(.system(size: 13.5, weight: .medium))
                 }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
                 .help("Filter categories")
                 .popover(isPresented: $showingFilters, arrowEdge: .bottom) {
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(alignment: .leading, spacing: 10) {
                         ForEach(store.activeCategories) { cat in
                             let visible = !store.hiddenCategoryIDSet.contains(cat.id)
                             Toggle(isOn: Binding(
                                 get: { visible },
                                 set: { _ in store.toggleCategoryVisibility(cat.id) }
                             )) {
-                                HStack(spacing: 6) {
-                                    CategoryDot(colorHex: cat.colorHex, size: 8)
-                                    Text(cat.name).font(.callout)
+                                HStack(spacing: 8) {
+                                    CategoryDot(colorHex: cat.colorHex, size: 9)
+                                    Text(cat.name).font(.system(size: 13.5))
                                 }
                             }
                         }
                     }
-                    .padding(12)
-                    .frame(minWidth: 160)
+                    .padding(14)
+                    .frame(minWidth: 180)
                 }
             }
 
@@ -192,12 +190,17 @@ public struct CalendarView: View {
                 let base = cal.date(bySettingHour: 9, minute: 0, second: 0, of: anchorDate) ?? anchorDate
                 openNewEvent(start: base, end: base.addingTimeInterval(3600))
             } label: {
-                Image(systemName: "plus")
+                HStack(spacing: 5) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11.5, weight: .bold))
+                    Text("Event")
+                }
             }
+            .buttonStyle(HarborPrimaryButtonStyle())
             .help("New event")
         }
-        .padding(.horizontal, 20)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 22)
+        .padding(.vertical, 13)
         .background(HarborTheme.panelHeaderBackground(colorScheme))
     }
 

@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 import HarborCore
 
 public struct SettingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
 
     @State private var newCategoryName = ""
@@ -23,20 +24,24 @@ public struct SettingsView: View {
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
+            VStack(alignment: .leading, spacing: 20) {
                 Text("Settings")
-                    .font(.system(size: 22, weight: .semibold))
+                    .font(.system(size: 27, weight: .bold))
+                    .tracking(-0.5)
 
-                categoriesSection
-                labelsSection
-                appearanceSection
-                calendarSection
-                integrationsSection
-                dataSection
+                categoriesPanel
+                labelsPanel
+                appearancePanel
+                calendarPanel
+                integrationsPanel
+                dataPanel
             }
-            .frame(maxWidth: 720, alignment: .leading)
-            .padding(28)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 28)
+            .frame(maxWidth: 820, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .center)
         }
+        .background(HarborTheme.canvasBackground(colorScheme))
         .sheet(item: $editingCategory) { category in
             CategoryEditorSheet(category: category) { updated in
                 store.updateCategory(updated)
@@ -75,285 +80,301 @@ public struct SettingsView: View {
 
     // MARK: - Categories
 
-    private var categoriesSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Categories")
-
-            // Active categories
-            if !store.activeCategories.isEmpty {
-                VStack(spacing: 0) {
+    private var categoriesPanel: some View {
+        HarborPanel(title: "Categories", count: store.activeCategories.count) {
+            VStack(alignment: .leading, spacing: 0) {
+                if !store.activeCategories.isEmpty {
                     ForEach(Array(store.activeCategories.enumerated()), id: \.element.id) { index, category in
-                        HStack(spacing: 10) {
-                            CategoryDot(colorHex: category.colorHex, size: 10)
+                        HStack(spacing: 12) {
+                            CategoryDot(colorHex: category.colorHex, size: 11)
 
                             Text(category.name)
-                                .font(.body)
+                                .font(.system(size: 14.5, weight: .medium))
 
                             Spacer()
 
                             HStack(spacing: 4) {
-                                Button {
+                                iconButton("chevron.up", disabled: index == 0) {
                                     moveCategory(at: index, direction: -1)
-                                } label: {
-                                    Image(systemName: "chevron.up")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 22, height: 22)
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(index == 0)
-
-                                Button {
+                                iconButton("chevron.down", disabled: index == store.activeCategories.count - 1) {
                                     moveCategory(at: index, direction: 1)
-                                } label: {
-                                    Image(systemName: "chevron.down")
-                                        .font(.caption2)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 22, height: 22)
                                 }
-                                .buttonStyle(.plain)
-                                .disabled(index == store.activeCategories.count - 1)
-
-                                Button {
+                                iconButton("pencil") {
                                     editingCategory = category
-                                } label: {
-                                    Image(systemName: "pencil")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 24, height: 24)
                                 }
-                                .buttonStyle(.plain)
-                                .help("Edit category")
-
-                                Button {
+                                iconButton("archivebox") {
                                     store.archiveCategory(id: category.id, archived: true)
-                                } label: {
-                                    Image(systemName: "archivebox")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 24, height: 24)
                                 }
-                                .buttonStyle(.plain)
-                                .help("Archive category")
-
-                                Button {
+                                iconButton("trash") {
                                     categoryPendingDelete = category
-                                } label: {
-                                    Image(systemName: "trash")
-                                        .font(.caption)
-                                        .foregroundStyle(.secondary)
-                                        .frame(width: 24, height: 24)
                                 }
-                                .buttonStyle(.plain)
-                                .help("Delete category")
                             }
                         }
-                        .padding(.vertical, 8)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
 
-                        if index < store.activeCategories.count - 1 {
-                            Divider().opacity(0.5)
-                        }
+                        Rectangle()
+                            .fill(HarborTheme.borderSubtle(colorScheme))
+                            .frame(height: 1)
                     }
                 }
-            }
 
-            // Inline new category
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    TextField("New category", text: $newCategoryName)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 220)
-                        .onSubmit(addCategory)
+                // Inline creation band
+                HStack(spacing: 12) {
+                    HarborInputBox(height: 36) {
+                        TextField("New category name", text: $newCategoryName)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13.5))
+                            .onSubmit(addCategory)
+                    }
+                    .frame(maxWidth: 230)
 
                     ColorPresetPicker(colorHex: $newCategoryColor)
 
+                    Spacer()
+
                     Button("Add", action: addCategory)
+                        .buttonStyle(HarborPrimaryButtonStyle())
                         .disabled(newCategoryName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
-            }
-            .padding(.top, 4)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.6))
 
-            if !store.archivedCategories.isEmpty {
-                DisclosureGroup("Archived (\(store.archivedCategories.count))") {
-                    VStack(spacing: 0) {
-                        ForEach(store.archivedCategories) { category in
-                            HStack(spacing: 10) {
-                                CategoryDot(colorHex: category.colorHex, size: 9)
-                                Text(category.name)
-                                    .foregroundStyle(.secondary)
-                                Spacer()
-                                Button("Restore") {
-                                    store.archiveCategory(id: category.id, archived: false)
+                if !store.archivedCategories.isEmpty {
+                    DisclosureGroup("Archived (\(store.archivedCategories.count))") {
+                        VStack(spacing: 0) {
+                            ForEach(store.archivedCategories) { category in
+                                HStack(spacing: 10) {
+                                    CategoryDot(colorHex: category.colorHex, size: 9)
+                                    Text(category.name)
+                                        .font(.system(size: 13.5))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button("Restore") {
+                                        store.archiveCategory(id: category.id, archived: false)
+                                    }
+                                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                                    Button("Delete", role: .destructive) {
+                                        categoryPendingDelete = category
+                                    }
+                                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
                                 }
-                                .font(.caption)
-                                Button("Delete", role: .destructive) {
-                                    categoryPendingDelete = category
-                                }
-                                .font(.caption)
+                                .padding(.vertical, 6)
                             }
-                            .padding(.vertical, 6)
                         }
+                        .padding(.top, 6)
                     }
-                    .padding(.top, 4)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .padding(.top, 6)
             }
         }
     }
 
     // MARK: - Labels
 
-    private var labelsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Labels")
-
-            if !store.labels.isEmpty {
-                FlowLayout(spacing: 8) {
-                    ForEach(store.labels) { label in
-                        HStack(spacing: 6) {
-                            CategoryDot(colorHex: label.colorHex, size: 7)
-                            Text(label.name)
-                                .font(.callout)
-                            Button {
-                                editingLabel = label
-                            } label: {
-                                Image(systemName: "pencil")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
+    private var labelsPanel: some View {
+        HarborPanel(title: "Labels", count: store.labels.count) {
+            VStack(alignment: .leading, spacing: 0) {
+                if !store.labels.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(store.labels) { label in
+                            HStack(spacing: 7) {
+                                CategoryDot(colorHex: label.colorHex, size: 8)
+                                Text(label.name)
+                                    .font(.system(size: 13.5, weight: .medium))
+                                Button {
+                                    editingLabel = label
+                                } label: {
+                                    Image(systemName: "pencil")
+                                        .font(.system(size: 11))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
+                                Button {
+                                    store.deleteLabel(id: label.id)
+                                } label: {
+                                    Image(systemName: "xmark")
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
-                            Button {
-                                store.deleteLabel(id: label.id)
-                            } label: {
-                                Image(systemName: "xmark")
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 6)
+                            .background(
+                                HarborTheme.controlSurface(colorScheme),
+                                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                                    .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
+                            )
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 5))
                     }
+                    .padding(18)
+
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
                 }
+
+                HStack(spacing: 12) {
+                    HarborInputBox(height: 36) {
+                        TextField("New label name", text: $newLabelName)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 13.5))
+                            .onSubmit(addLabel)
+                    }
+                    .frame(maxWidth: 230)
+
+                    ColorPresetPicker(colorHex: $newLabelColor)
+
+                    Spacer()
+
+                    Button("Add", action: addLabel)
+                        .buttonStyle(HarborPrimaryButtonStyle())
+                        .disabled(newLabelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+                .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.6))
             }
-
-            HStack(spacing: 8) {
-                TextField("New label", text: $newLabelName)
-                    .textFieldStyle(.roundedBorder)
-                    .frame(maxWidth: 220)
-                    .onSubmit(addLabel)
-
-                ColorPresetPicker(colorHex: $newLabelColor)
-
-                Button("Add", action: addLabel)
-                    .disabled(newLabelName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
-            .padding(.top, 2)
         }
     }
 
     // MARK: - Appearance
 
-    private var appearanceSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Appearance")
-
+    private var appearancePanel: some View {
+        HarborPanel(title: "Appearance") {
             HStack {
                 Text("Theme")
-                    .font(.body)
+                    .font(.system(size: 14.5, weight: .medium))
                 Spacer()
-                Picker("", selection: Binding(
-                    get: { store.settings.appearanceMode },
-                    set: { mode in store.updateSettings { $0.appearanceMode = mode } }
-                )) {
-                    ForEach(AppearanceMode.allCases) { mode in
-                        Text(mode.displayName).tag(mode)
+                HarborSegmentedControl(
+                    options: AppearanceMode.allCases,
+                    selection: Binding(
+                        get: { store.settings.appearanceMode },
+                        set: { mode in store.updateSettings { $0.appearanceMode = mode } }
+                    ),
+                    title: { $0.displayName }
+                )
+            }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
+        }
+    }
+
+    // MARK: - Calendar
+
+    private var calendarPanel: some View {
+        HarborPanel(title: "Calendar") {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack {
+                    Text("Week starts on")
+                        .font(.system(size: 14.5, weight: .medium))
+                    Spacer()
+                    Picker("", selection: Binding(
+                        get: { store.settings.weekStartsOn },
+                        set: { day in store.updateSettings { $0.weekStartsOn = day } }
+                    )) {
+                        Text("Sunday").tag(1)
+                        Text("Monday").tag(2)
                     }
+                    .labelsHidden()
+                    .controlSize(.large)
+                    .frame(width: 130)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 210)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+
+                Toggle("Show scheduled tasks on calendar", isOn: Binding(
+                    get: { store.settings.showTasksOnCalendar },
+                    set: { val in store.updateSettings { $0.showTasksOnCalendar = val } }
+                ))
+                .font(.system(size: 14.5))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+
+                Toggle("Show task deadlines on calendar", isOn: Binding(
+                    get: { store.settings.showDeadlinesOnCalendar },
+                    set: { val in store.updateSettings { $0.showDeadlinesOnCalendar = val } }
+                ))
+                .font(.system(size: 14.5))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
             }
         }
     }
 
-    // MARK: - Calendar Preferences
+    // MARK: - Integrations & Data
 
-    private var calendarSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Calendar")
-
-            HStack {
-                Text("Week starts on")
-                Spacer()
-                Picker("", selection: Binding(
-                    get: { store.settings.weekStartsOn },
-                    set: { day in store.updateSettings { $0.weekStartsOn = day } }
-                )) {
-                    Text("Sunday").tag(1)
-                    Text("Monday").tag(2)
-                }
-                .labelsHidden()
-                .frame(width: 120)
-            }
-
-            Toggle("Show scheduled tasks on calendar", isOn: Binding(
-                get: { store.settings.showTasksOnCalendar },
-                set: { val in store.updateSettings { $0.showTasksOnCalendar = val } }
-            ))
-
-            Toggle("Show task deadlines on calendar", isOn: Binding(
-                get: { store.settings.showDeadlinesOnCalendar },
-                set: { val in store.updateSettings { $0.showDeadlinesOnCalendar = val } }
-            ))
-        }
-    }
-
-    // MARK: - Integrations
-
-    private var integrationsSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Integrations")
-
+    private var integrationsPanel: some View {
+        HarborPanel(title: "Integrations") {
             HStack {
                 Text("Google Calendar")
+                    .font(.system(size: 14.5, weight: .medium))
                 Spacer()
                 Text(syncStatusText)
-                    .font(.callout)
+                    .font(.system(size: 13))
                     .foregroundStyle(.secondary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        HarborTheme.controlSurface(colorScheme),
+                        in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                    )
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
         }
     }
 
-    // MARK: - Data Export
-
-    private var dataSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader("Data")
-
+    private var dataPanel: some View {
+        HarborPanel(title: "Data") {
             HStack(spacing: 12) {
                 Button("Export JSON") {
                     exportJSON()
                 }
+                .buttonStyle(HarborSecondaryButtonStyle())
+
                 if let exportMessage {
                     Text(exportMessage)
-                        .font(.caption)
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                 }
+                Spacer()
             }
+            .padding(.horizontal, 18)
+            .padding(.vertical, 14)
         }
     }
 
-    private func sectionHeader(_ title: String) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.secondary)
-            Divider().opacity(0.6)
+    private func iconButton(_ systemName: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 12))
+                .foregroundStyle(disabled ? Color.secondary.opacity(0.3) : Color.secondary)
+                .frame(width: 28, height: 28)
+                .background(
+                    HarborTheme.controlSurface(colorScheme).opacity(0.6),
+                    in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                )
         }
+        .buttonStyle(.plain)
+        .disabled(disabled)
     }
 
     private func addCategory() {
@@ -393,6 +414,7 @@ public struct SettingsView: View {
 }
 
 private struct CategoryEditorSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var colorHex: String
@@ -407,17 +429,21 @@ private struct CategoryEditorSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Text("Edit Category")
-                .font(.headline)
+                .font(.system(size: 16, weight: .semibold))
 
-            TextField("Name", text: $name)
-                .textFieldStyle(.roundedBorder)
+            HarborInputBox(height: 40) {
+                TextField("Name", text: $name)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14.5))
+            }
 
             ColorPresetPicker(colorHex: $colorHex)
 
             HStack {
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
                 Spacer()
                 Button("Save") {
                     var copy = original
@@ -426,16 +452,18 @@ private struct CategoryEditorSheet: View {
                     onSave(copy)
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(20)
-        .frame(width: 340)
+        .padding(24)
+        .frame(width: 400)
+        .background(HarborTheme.panelBackground(colorScheme))
     }
 }
 
 private struct LabelEditorSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
     @State private var name: String
     @State private var colorHex: String
@@ -450,17 +478,21 @@ private struct LabelEditorSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
             Text("Edit Label")
-                .font(.headline)
+                .font(.system(size: 16, weight: .semibold))
 
-            TextField("Name", text: $name)
-                .textFieldStyle(.roundedBorder)
+            HarborInputBox(height: 40) {
+                TextField("Name", text: $name)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14.5))
+            }
 
             ColorPresetPicker(colorHex: $colorHex)
 
             HStack {
                 Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
                 Spacer()
                 Button("Save") {
                     var copy = original
@@ -469,12 +501,13 @@ private struct LabelEditorSheet: View {
                     onSave(copy)
                     dismiss()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(HarborPrimaryButtonStyle())
                 .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
         }
-        .padding(20)
-        .frame(width: 340)
+        .padding(24)
+        .frame(width: 400)
+        .background(HarborTheme.panelBackground(colorScheme))
     }
 }
 

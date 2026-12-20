@@ -41,7 +41,7 @@ public struct TodayView: View {
         )
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 18) {
                 header(now: now)
 
                 if let activeBlock = store.activeTimeBlock {
@@ -65,26 +65,26 @@ public struct TodayView: View {
                 }
 
                 GeometryReader { geo in
-                    let isWide = geo.size.width >= 640
+                    let isWide = geo.size.width >= 680
                     if isWide {
-                        HStack(alignment: .top, spacing: 16) {
+                        HStack(alignment: .top, spacing: 20) {
                             tasksPanel(snapshot: snapshot, now: now)
-                                .frame(width: (geo.size.width - 16) * 0.59, alignment: .topLeading)
+                                .frame(width: (geo.size.width - 20) * 0.58, alignment: .topLeading)
 
                             schedulePanel(snapshot: snapshot, now: now)
-                                .frame(width: (geo.size.width - 16) * 0.41, alignment: .topLeading)
+                                .frame(width: (geo.size.width - 20) * 0.42, alignment: .topLeading)
                         }
                     } else {
-                        VStack(alignment: .leading, spacing: 16) {
+                        VStack(alignment: .leading, spacing: 20) {
                             tasksPanel(snapshot: snapshot, now: now)
                             schedulePanel(snapshot: snapshot, now: now)
                         }
                     }
                 }
-                .frame(minHeight: 460)
+                .frame(minHeight: 520)
             }
-            .padding(.horizontal, 28)
-            .padding(.vertical, 24)
+            .padding(.horizontal, 32)
+            .padding(.vertical, 28)
             .frame(maxWidth: HarborTheme.contentMaxWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
@@ -106,30 +106,24 @@ public struct TodayView: View {
     // MARK: - Header
 
     private func header(now: Date) -> some View {
-        HStack(alignment: .center, spacing: 12) {
+        HStack(alignment: .center, spacing: 14) {
             Text(HarborTheme.fullDayFormatter.string(from: now))
-                .font(.system(size: 21, weight: .semibold))
-                .tracking(-0.3)
+                .font(.system(size: 27, weight: .bold))
+                .tracking(-0.5)
                 .foregroundStyle(.primary)
 
             Spacer()
 
             Button(action: onQuickAdd) {
-                HStack(spacing: 5) {
+                HStack(spacing: 6) {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .bold))
                     Text("Add")
-                        .font(.system(size: 12.5, weight: .medium))
                 }
-                .padding(.horizontal, 11)
-                .frame(height: 28)
-                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius))
-                .foregroundStyle(.white)
             }
-            .buttonStyle(.plain)
-            .keyboardShortcut("n", modifiers: [.command])
+            .buttonStyle(HarborPrimaryButtonStyle())
         }
-        .padding(.bottom, 4)
+        .padding(.bottom, 2)
     }
 
     // MARK: - Up Next Strip
@@ -139,33 +133,33 @@ public struct TodayView: View {
         let color = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
 
         return HarborStripPanel(accentColor: color) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 Text(upNext.isOngoing ? "NOW" : "UP NEXT")
-                    .font(.system(size: 10.5, weight: .semibold))
-                    .tracking(0.5)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .tracking(0.6)
                     .foregroundStyle(upNext.isOngoing ? color : .secondary)
 
                 Text(event.title)
-                    .font(.system(size: 13, weight: .medium))
+                    .font(.system(size: 14.5, weight: .semibold))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
                 if let catID = event.categoryID, let category = store.categoriesByID[catID] {
                     Text(category.name)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
-                Spacer(minLength: 8)
+                Spacer(minLength: 10)
 
                 Text(HarborTheme.timeFormatter.string(from: upNext.occurrence.startAt))
-                    .font(.system(size: 12.5, weight: .medium).monospacedDigit())
-                    .foregroundStyle(.primary.opacity(0.85))
+                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(.primary.opacity(0.88))
 
                 if !upNext.isOngoing, let minutes = upNext.minutesUntilStart {
                     Text(formatCountdown(minutes))
-                        .font(.system(size: 11.5).monospacedDigit())
+                        .font(.system(size: 13).monospacedDigit())
                         .foregroundStyle(.secondary)
                 }
             }
@@ -194,24 +188,24 @@ public struct TodayView: View {
                         systemImage: "checkmark.circle",
                         title: "No tasks for today"
                     )
-                    .frame(minHeight: 168)
+                    .frame(minHeight: 196)
                 } else {
                     if !snapshot.overdueTasks.isEmpty {
-                        HStack(spacing: 6) {
+                        HStack(spacing: 7) {
                             Image(systemName: "exclamationmark.circle")
-                                .font(.system(size: 10.5, weight: .semibold))
+                                .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(HarborTheme.overdueColor)
                             Text("Overdue")
-                                .font(.system(size: 11, weight: .semibold))
+                                .font(.system(size: 12.5, weight: .semibold))
                                 .foregroundStyle(HarborTheme.overdueColor)
                             Text("\(snapshot.overdueTasks.count)")
-                                .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                                .foregroundStyle(HarborTheme.overdueColor.opacity(0.8))
+                                .font(.system(size: 12, weight: .medium).monospacedDigit())
+                                .foregroundStyle(HarborTheme.overdueColor.opacity(0.85))
                             Spacer()
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(HarborTheme.overdueColor.opacity(colorScheme == .dark ? 0.08 : 0.045))
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 8)
+                        .background(HarborTheme.overdueColor.opacity(colorScheme == .dark ? 0.10 : 0.055))
 
                         Rectangle()
                             .fill(HarborTheme.borderSubtle(colorScheme))
@@ -219,28 +213,28 @@ public struct TodayView: View {
 
                         ForEach(Array(snapshot.overdueTasks.enumerated()), id: \.element.id) { idx, task in
                             todayTaskRow(task, now: now)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 1)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 2)
 
                             if idx < snapshot.overdueTasks.count - 1 || !snapshot.todayTasks.isEmpty {
                                 Rectangle()
                                     .fill(HarborTheme.borderSubtle(colorScheme))
                                     .frame(height: 1)
-                                    .padding(.leading, 44)
+                                    .padding(.leading, 50)
                             }
                         }
                     }
 
                     ForEach(Array(snapshot.todayTasks.enumerated()), id: \.element.id) { idx, task in
                         todayTaskRow(task, now: now)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 1)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 2)
 
                         if idx < snapshot.todayTasks.count - 1 {
                             Rectangle()
                                 .fill(HarborTheme.borderSubtle(colorScheme))
                                 .frame(height: 1)
-                                .padding(.leading, 44)
+                                .padding(.leading, 50)
                         }
                     }
                 }
@@ -250,13 +244,13 @@ public struct TodayView: View {
                     .fill(HarborTheme.borderSubtle(colorScheme))
                     .frame(height: 1)
 
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.secondary)
-                    TextField("Add task", text: $inlineTaskInput)
+                    TextField("Add a task...", text: $inlineTaskInput)
                         .textFieldStyle(.plain)
-                        .font(.system(size: 12.5))
+                        .font(.system(size: 14.5))
                         .onSubmit {
                             addTodayTask(now: now)
                         }
@@ -264,14 +258,12 @@ public struct TodayView: View {
                         Button("Add") {
                             addTodayTask(now: now)
                         }
-                        .buttonStyle(.plain)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(Color.accentColor)
+                        .buttonStyle(HarborPrimaryButtonStyle())
                     }
                 }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 10)
-                .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.65))
+                .padding(.horizontal, 18)
+                .frame(height: 48)
+                .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.7))
             }
         }
     }
@@ -343,7 +335,7 @@ public struct TodayView: View {
                     actionTitle: "New event",
                     action: { openNewEvent(now: now) }
                 )
-                .frame(minHeight: 205)
+                .frame(minHeight: 245)
             } else {
                 VStack(alignment: .leading, spacing: 0) {
                     if !allDayItems.isEmpty {
@@ -357,7 +349,7 @@ public struct TodayView: View {
                                 }
                             }
                         }
-                        .background(HarborTheme.controlSurface(colorScheme).opacity(0.6))
+                        .background(HarborTheme.controlSurface(colorScheme).opacity(0.65))
 
                         if !timedItems.isEmpty {
                             Rectangle()
@@ -372,7 +364,7 @@ public struct TodayView: View {
                             Rectangle()
                                 .fill(HarborTheme.borderSubtle(colorScheme))
                                 .frame(height: 1)
-                                .padding(.leading, 80)
+                                .padding(.leading, 94)
                         }
                     }
                 }
@@ -387,45 +379,45 @@ public struct TodayView: View {
         let isPast = item.state == .past
         let isCurrent = item.state == .current && !event.isAllDay
 
-        return HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .trailing, spacing: 1) {
+        return HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .trailing, spacing: 2) {
                 if event.isAllDay {
                     Text("All day")
-                        .font(.system(size: 11, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.secondary)
                 } else {
                     Text(HarborTheme.timeFormatter.string(from: occ.startAt))
-                        .font(.system(size: 11.5, weight: isCurrent ? .semibold : .medium).monospacedDigit())
+                        .font(.system(size: 13, weight: isCurrent ? .semibold : .medium).monospacedDigit())
                         .foregroundStyle(isPast ? Color.secondary.opacity(0.65) : (isCurrent ? color : Color.primary))
                     Text(HarborTheme.timeFormatter.string(from: occ.endAt))
-                        .font(.system(size: 10.5).monospacedDigit())
+                        .font(.system(size: 11.5).monospacedDigit())
                         .foregroundStyle(.tertiary)
                 }
             }
-            .frame(width: 58, alignment: .trailing)
+            .frame(width: 68, alignment: .trailing)
 
             RoundedRectangle(cornerRadius: 1.5)
                 .fill(isPast ? color.opacity(0.35) : color)
-                .frame(width: 2.5, height: event.isAllDay ? 18 : 28)
+                .frame(width: 3, height: event.isAllDay ? 22 : 34)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(event.title)
-                    .font(.system(size: 12.5, weight: isCurrent || event.isAllDay ? .semibold : .regular))
+                    .font(.system(size: 14.5, weight: isCurrent || event.isAllDay ? .semibold : .medium))
                     .foregroundStyle(isPast ? .secondary : .primary)
                     .lineLimit(1)
 
                 if let catID = event.categoryID, let cat = store.categoriesByID[catID], !event.isAllDay {
                     Text(cat.name)
-                        .font(.system(size: 11))
+                        .font(.system(size: 12.5))
                         .foregroundStyle(isPast ? Color.secondary.opacity(0.65) : Color.secondary)
                 }
             }
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, event.isAllDay ? 8 : 9)
-        .background(isCurrent ? color.opacity(colorScheme == .dark ? 0.11 : 0.065) : Color.clear)
+        .padding(.horizontal, 14)
+        .padding(.vertical, event.isAllDay ? 10 : 12)
+        .background(isCurrent ? color.opacity(colorScheme == .dark ? 0.12 : 0.07) : Color.clear)
         .contentShape(Rectangle())
         .onTapGesture {
             editingEvent = event

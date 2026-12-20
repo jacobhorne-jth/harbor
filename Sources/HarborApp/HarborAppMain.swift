@@ -21,10 +21,10 @@ struct HarborApp: App {
     var body: some Scene {
         WindowGroup("Harbor", id: "main") {
             ContentView(store: store)
-                .frame(minWidth: 920, minHeight: 620)
+                .frame(minWidth: 1020, minHeight: 680)
                 .preferredColorScheme(store.settings.appearanceMode.colorScheme)
         }
-        .defaultSize(width: 1220, height: 780)
+        .defaultSize(width: 1320, height: 840)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("Quick Add") {

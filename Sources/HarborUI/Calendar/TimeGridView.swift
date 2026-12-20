@@ -11,8 +11,8 @@ public struct TimeGridView: View {
     public let onSelectEvent: (CalendarEvent) -> Void
     public let onSelectTask: (TaskItem) -> Void
 
-    private let hourHeight: CGFloat = 56
-    private let gutterWidth: CGFloat = 58
+    private let hourHeight: CGFloat = 64
+    private let gutterWidth: CGFloat = 68
     private let gridTopPadding: CGFloat = 12
 
     @State private var dragCreateDayIndex: Int? = nil
@@ -65,18 +65,18 @@ public struct TimeGridView: View {
 
                         VStack(spacing: 3) {
                             Text(HarborTheme.weekdayShortFormatter.string(from: day).uppercased())
-                                .font(.system(size: 10.5, weight: .semibold))
-                                .tracking(0.4)
-                                .foregroundStyle(isToday ? Color.accentColor : Color.secondary)
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .tracking(0.5)
+                                .foregroundStyle(isToday ? Color.primary : Color.secondary)
 
                             Text("\(cal.component(.day, from: day))")
-                                .font(.system(size: 18, weight: isToday ? .semibold : .medium).monospacedDigit())
-                                .foregroundStyle(isToday ? Color.white : Color.primary)
-                                .frame(width: 32, height: 32)
-                                .background(isToday ? Color.accentColor : Color.clear, in: Circle())
+                                .font(.system(size: 20, weight: isToday ? .bold : .medium).monospacedDigit())
+                                .foregroundStyle(isToday ? HarborTheme.inkOnPrimary(colorScheme) : Color.primary)
+                                .frame(width: 36, height: 36)
+                                .background(isToday ? HarborTheme.inkPrimary(colorScheme) : Color.clear, in: Circle())
                         }
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 10)
                     }
                 }
             }
@@ -145,11 +145,11 @@ public struct TimeGridView: View {
                         .overlay(alignment: .topLeading) {
                             ForEach(1..<24, id: \.self) { hour in
                                 Text(hourLabel(hour))
-                                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                                    .font(.system(size: 11.5, weight: .medium).monospacedDigit())
                                     .foregroundStyle(.secondary)
-                                    .frame(width: gutterWidth - 8, height: 14, alignment: .trailing)
+                                    .frame(width: gutterWidth - 10, height: 16, alignment: .trailing)
                                     .position(
-                                        x: (gutterWidth - 8) / 2,
+                                        x: (gutterWidth - 10) / 2,
                                         y: CGFloat(hour) * hourHeight
                                     )
                             }
@@ -323,16 +323,16 @@ public struct TimeGridView: View {
                     }
 
                     Text(event.title)
-                        .font(.system(size: item.columnCount > 1 ? 10.5 : 11.5, weight: .semibold))
+                        .font(.system(size: item.columnCount > 1 ? 11.5 : 13, weight: .semibold))
                         .foregroundStyle(.white)
                         .strikethrough(linkedTask?.isCompleted == true)
                         .lineLimit(1)
                 }
 
-                if displayedHeight >= 36 {
+                if displayedHeight >= 40 {
                     Text(shortTimeRange(start: item.occurrence.startAt, end: item.occurrence.endAt))
-                        .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.88))
+                        .font(.system(size: 11, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.9))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)

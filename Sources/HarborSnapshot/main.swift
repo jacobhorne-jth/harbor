@@ -238,7 +238,7 @@ private func mainAsync() throws {
     let cal = Calendar.current
     let now = cal.date(bySettingHour: 10, minute: 32, second: 14, of: Date()) ?? Date()
     let store = try seedDemoStore(now: now)
-    let size = CGSize(width: 1200, height: 760)
+    let size = CGSize(width: 1320, height: 840)
 
     let specs: [(String, HarborSection, CalendarViewMode?)] = [
         ("today", .today, nil),

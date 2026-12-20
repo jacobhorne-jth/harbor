@@ -58,88 +58,88 @@ public struct TaskRowView: View {
     }
 
     public var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 12) {
             if !task.isTrashed {
                 Button(action: onToggleComplete) {
                     ZStack {
                         Circle()
-                            .strokeBorder(checkboxBorderColor, lineWidth: task.priority == .none ? 1.4 : 1.8)
-                            .frame(width: 16, height: 16)
+                            .strokeBorder(checkboxBorderColor, lineWidth: task.priority == .none ? 1.5 : 2)
+                            .frame(width: 20, height: 20)
                         if task.isCompleted {
                             Circle()
-                                .fill(Color.accentColor)
-                                .frame(width: 16, height: 16)
+                                .fill(Color.primary)
+                                .frame(width: 20, height: 20)
                             Image(systemName: "checkmark")
-                                .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
+                                .font(.system(size: 10.5, weight: .bold))
+                                .foregroundStyle(Color(nsColor: .windowBackgroundColor))
                         }
                     }
-                    .frame(width: 22, height: 22)
+                    .frame(width: 26, height: 26)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 8) {
                     Text(task.title)
-                        .font(.system(size: isCompact ? 13 : 13.5))
+                        .font(.system(size: isCompact ? 14.5 : 15, weight: .medium))
                         .foregroundStyle(task.isCompleted || task.isTrashed ? .secondary : .primary)
                         .strikethrough(task.isCompleted)
                         .lineLimit(1)
 
                     if task.recurrence != nil {
                         Image(systemName: "repeat")
-                            .font(.system(size: 10))
+                            .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
                     }
 
                     if !task.subtasks.isEmpty {
                         let done = task.subtasks.filter(\.isCompleted).count
                         Text("\(done)/\(task.subtasks.count)")
-                            .font(.caption2.monospacedDigit())
+                            .font(.system(size: 12, weight: .medium).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
 
                     if hasLinkedEvent {
                         Image(systemName: "calendar.circle")
-                            .font(.system(size: 11))
-                            .foregroundStyle(Color.accentColor.opacity(0.8))
+                            .font(.system(size: 13))
+                            .foregroundStyle(HarborTheme.subtleAccent)
                             .help("Scheduled on calendar")
                     }
                 }
 
                 if hasMetadataRow {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 12) {
                         if let scheduled = task.scheduledDate {
                             let isPast = !task.isCompleted && Calendar.current.startOfDay(for: scheduled) < Calendar.current.startOfDay(for: nowReference)
-                            HStack(spacing: 3) {
+                            HStack(spacing: 4) {
                                 Image(systemName: "calendar")
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                 Text(HarborTheme.shortDateLabel(scheduled, hasTime: task.scheduledHasTime, reference: nowReference))
-                                    .font(.caption2)
+                                    .font(.system(size: 12.5))
                             }
                             .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
                         }
 
                         if let due = task.dueDate {
                             let isOverdue = !task.isCompleted && Calendar.current.startOfDay(for: due) < Calendar.current.startOfDay(for: nowReference)
-                            HStack(spacing: 3) {
+                            HStack(spacing: 4) {
                                 Image(systemName: "flag")
-                                    .font(.system(size: 10))
+                                    .font(.system(size: 11))
                                 Text(HarborTheme.shortDateLabel(due, hasTime: task.dueHasTime, reference: nowReference))
-                                    .font(.caption2)
+                                    .font(.system(size: 12.5))
                             }
                             .foregroundStyle(isOverdue ? HarborTheme.overdueColor : HarborTheme.warningColor)
                         }
 
                         if let catID = task.categoryID, let category = categoriesByID[catID] {
-                            CategoryDotLabel(category: category, font: .caption2)
+                            CategoryDotLabel(category: category, font: .system(size: 12.5))
                         }
 
                         if showListTag && task.listType == .wantToDo {
                             Text("Want to Do")
-                                .font(.caption2)
+                                .font(.system(size: 12))
                                 .foregroundStyle(.tertiary)
                         }
 
@@ -155,13 +155,13 @@ public struct TaskRowView: View {
             Spacer(minLength: 8)
 
             if isHovered {
-                HStack(spacing: 2) {
+                HStack(spacing: 4) {
                     if let onRestore {
                         Button(action: onRestore) {
                             Image(systemName: "arrow.uturn.backward")
-                                .font(.caption)
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
+                                .frame(width: 28, height: 28)
                         }
                         .buttonStyle(.plain)
                         .help("Restore")
@@ -169,9 +169,9 @@ public struct TaskRowView: View {
                     if let onStartTimeBlock, task.isActive {
                         Button(action: onStartTimeBlock) {
                             Image(systemName: "play.fill")
-                                .font(.system(size: 9))
+                                .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
+                                .frame(width: 28, height: 28)
                         }
                         .buttonStyle(.plain)
                         .help("Start time block")
@@ -179,9 +179,9 @@ public struct TaskRowView: View {
                     if let onScheduleOnCalendar, task.isActive {
                         Button(action: onScheduleOnCalendar) {
                             Image(systemName: "calendar.badge.plus")
-                                .font(.caption)
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
+                                .frame(width: 28, height: 28)
                         }
                         .buttonStyle(.plain)
                         .help("Schedule on calendar")
@@ -189,9 +189,9 @@ public struct TaskRowView: View {
                     if let onDelete {
                         Button(action: onDelete) {
                             Image(systemName: "trash")
-                                .font(.caption)
+                                .font(.system(size: 12.5))
                                 .foregroundStyle(.secondary)
-                                .frame(width: 24, height: 24)
+                                .frame(width: 28, height: 28)
                         }
                         .buttonStyle(.plain)
                         .help(task.isTrashed ? "Delete permanently" : "Move to Trash")
@@ -199,8 +199,8 @@ public struct TaskRowView: View {
                 }
             }
         }
-        .padding(.vertical, isCompact ? 6 : 7)
-        .padding(.horizontal, 6)
+        .padding(.vertical, isCompact ? 9 : 11)
+        .padding(.horizontal, 8)
         .background(
             isHovered ? Color.primary.opacity(0.035) : Color.clear,
             in: RoundedRectangle(cornerRadius: 6)
@@ -271,11 +271,11 @@ public struct TaskRowView: View {
     }
 
     private var checkboxBorderColor: Color {
-        if task.isCompleted { return .accentColor }
+        if task.isCompleted { return Color.primary }
         switch task.priority {
         case .high: return HarborTheme.overdueColor
         case .medium: return HarborTheme.warningColor
-        case .low: return Color.accentColor
+        case .low: return HarborTheme.subtleAccent
         case .none: return Color.secondary.opacity(0.55)
         }
     }
