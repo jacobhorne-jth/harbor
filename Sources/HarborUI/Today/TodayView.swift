@@ -11,7 +11,7 @@ public struct TodayView: View {
     public let onOpenHabits: () -> Void
     private let nowReference: Date?
 
-    @State private var inlineTaskInput = ""
+    @State private var inlineComposerOpen = false
     @State private var editingTask: TaskItem? = nil
     @State private var schedulingTask: TaskItem? = nil
     @State private var inspectingEventID: UUID? = nil
@@ -286,31 +286,51 @@ public struct TodayView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: scrollsInternally ? .infinity : nil, alignment: .topLeading)
 
-                // Anchored inline task creation bar
+                // Anchored inline task creation bar (expands into Todoist-style composer on click)
                 Rectangle()
                     .fill(HarborTheme.borderSubtle(colorScheme))
                     .frame(height: 1)
 
-                HStack(spacing: 10) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    TextField("Add a task...", text: $inlineTaskInput)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 14.5))
-                        .onSubmit {
-                            addTodayTask(now: now)
+                if inlineComposerOpen {
+                    TaskQuickComposer(
+                        store: store,
+                        defaultListType: .haveToDo,
+                        defaultScheduledDate: Calendar.current.startOfDay(for: now),
+                        referenceDate: now,
+                        startsExpanded: true,
+                        placeholder: "Task name...",
+                        onAdded: { inlineComposerOpen = false },
+                        onCancel: {
+                            withAnimation(.easeOut(duration: 0.12)) {
+                                inlineComposerOpen = false
+                            }
                         }
-                    if !inlineTaskInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Button("Add") {
-                            addTodayTask(now: now)
+                    )
+                    .padding(10)
+                    .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.6))
+                } else {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.14)) {
+                            inlineComposerOpen = true
                         }
-                        .buttonStyle(HarborPrimaryButtonStyle())
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "plus")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(.secondary)
+                            Text("Add a task...")
+                                .font(.system(size: 14.5))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 18)
+                        .frame(height: 48)
+                        .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.7))
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .harborCursor(.pointingHand)
                 }
-                .padding(.horizontal, 18)
-                .frame(height: 48)
-                .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.7))
             }
         }
     }
@@ -394,6 +414,12 @@ public struct TodayView: View {
             },
             onScheduleOnCalendar: {
                 schedulingTask = task
+            },
+            onSetScheduledDate: { newDate, newHasTime in
+                var copy = task
+                copy.scheduledDate = newDate
+                copy.scheduledHasTime = newDate != nil ? newHasTime : false
+                store.updateTask(copy)
             },
             onMoveToList: { newList in
                 var copy = task
@@ -671,18 +697,6 @@ public struct TodayView: View {
         let nextHour = cal.date(byAdding: .hour, value: 1, to: now) ?? now
         let start = cal.date(bySettingHour: cal.component(.hour, from: nextHour), minute: 0, second: 0, of: nextHour) ?? nextHour
         creatingEvent = CalendarEvent(title: "", startAt: start, endAt: start.addingTimeInterval(3600))
-    }
-
-    private func addTodayTask(now: Date) {
-        let trimmed = inlineTaskInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        store.createTaskFromInput(
-            trimmed,
-            listType: .haveToDo,
-            defaultScheduledDate: Calendar.current.startOfDay(for: now),
-            referenceDate: now
-        )
-        inlineTaskInput = ""
     }
 
     private func formatCountdown(_ minutes: Int) -> String {

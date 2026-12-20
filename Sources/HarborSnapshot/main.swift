@@ -533,6 +533,20 @@ private func mainAsync() throws {
             let dropdownURL = outputDir.appendingPathComponent("category-dropdown-\(schemeLabel).png")
             try renderPNG(view: dropdown, size: CGSize(width: 280, height: 320), appearance: nsAppearance, outputURL: dropdownURL)
             print("Wrote \(dropdownURL.path)")
+
+            let datePop = ZStack {
+                HarborTheme.canvasBackground(swiftScheme)
+                TaskDatePopover(date: .constant(now), hasTime: .constant(false), referenceDate: now)
+                    .background(HarborTheme.panelBackground(swiftScheme), in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(HarborTheme.borderStrong(swiftScheme), lineWidth: 1)
+                    )
+            }
+            .environment(\.colorScheme, swiftScheme)
+            let datePopURL = outputDir.appendingPathComponent("task-date-popover-\(schemeLabel).png")
+            try renderPNG(view: datePop, size: CGSize(width: 320, height: 420), appearance: nsAppearance, outputURL: datePopURL)
+            print("Wrote \(datePopURL.path)")
         }
     }
 }

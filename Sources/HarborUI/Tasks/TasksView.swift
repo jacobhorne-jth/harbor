@@ -45,7 +45,6 @@ public struct TasksView: View {
     @State private var selectedFilter: TasksFilter
     @State private var searchText: String = ""
     @State private var labelFilterID: UUID? = nil
-    @State private var newTaskInput: String = ""
     @State private var editingTask: TaskItem? = nil
     @State private var schedulingTask: TaskItem? = nil
     @State private var draggingTaskID: UUID? = nil
@@ -240,9 +239,16 @@ public struct TasksView: View {
                     }
                 }
 
-                // Inline task creation bar
+                // Todoist-style task composer with Date, Deadline, colored Category, and Priority chips
                 if selectedFilter != .completed && selectedFilter != .trash {
-                    inlineAddBar
+                    TaskQuickComposer(
+                        store: store,
+                        defaultListType: selectedFilter == .wantToDo ? .wantToDo : .haveToDo,
+                        defaultCategoryID: composerDefaultCategoryID,
+                        defaultScheduledDate: selectedFilter == .today ? Calendar.current.startOfDay(for: Date()) : nil,
+                        startsExpanded: true,
+                        placeholder: "Add a task (e.g. Review notes tomorrow)..."
+                    )
                 }
 
                 // Structured panel list
@@ -284,6 +290,12 @@ public struct TasksView: View {
                                     },
                                     onScheduleOnCalendar: {
                                         schedulingTask = task
+                                    },
+                                    onSetScheduledDate: { newDate, newHasTime in
+                                        var copy = task
+                                        copy.scheduledDate = newDate
+                                        copy.scheduledHasTime = newDate != nil ? newHasTime : false
+                                        store.updateTask(copy)
                                     },
                                     onMoveToList: { newList in
                                         var copy = task
@@ -346,41 +358,9 @@ public struct TasksView: View {
         }
     }
 
-    private var inlineAddBar: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HarborInputBox(height: 46) {
-                HStack(spacing: 10) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                    TextField("Add a task (e.g. Review notes tomorrow)...", text: $newTaskInput)
-                        .textFieldStyle(.plain)
-                        .font(.system(size: 14.5))
-                        .onSubmit(addInlineTask)
-                    if !newTaskInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                        Button("Add", action: addInlineTask)
-                            .buttonStyle(HarborPrimaryButtonStyle())
-                    }
-                }
-            }
-
-            let parsed = NaturalDateParser.parse(newTaskInput)
-            if !newTaskInput.isEmpty && (parsed.scheduledDate != nil || parsed.recurrence != nil) {
-                HStack(spacing: 12) {
-                    if let d = parsed.scheduledDate {
-                        Text(HarborTheme.shortDateLabel(d, hasTime: parsed.scheduledHasTime))
-                            .font(.system(size: 12.5, weight: .medium))
-                            .foregroundStyle(HarborTheme.subtleAccent)
-                    }
-                    if let r = parsed.recurrence {
-                        Text(r.shortLabel)
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(.leading, 4)
-            }
-        }
+    private var composerDefaultCategoryID: UUID? {
+        if case .category(let id) = selectedFilter { return id }
+        return nil
     }
 
     @ViewBuilder
@@ -540,28 +520,6 @@ public struct TasksView: View {
     private var trashCount: Int { store.tasks.filter(\.isTrashed).count }
     private var linkedTaskIDs: Set<UUID> {
         Set(store.events.compactMap(\.linkedTaskID))
-    }
-
-    private func addInlineTask() {
-        let trimmed = newTaskInput.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-
-        let targetList: TaskListType = selectedFilter == .wantToDo ? .wantToDo : .haveToDo
-        let targetCategory: UUID?
-        if case .category(let id) = selectedFilter {
-            targetCategory = id
-        } else {
-            targetCategory = nil
-        }
-        let defaultScheduled: Date? = selectedFilter == .today ? Calendar.current.startOfDay(for: Date()) : nil
-
-        store.createTaskFromInput(
-            trimmed,
-            listType: targetList,
-            categoryID: targetCategory,
-            defaultScheduledDate: defaultScheduled
-        )
-        newTaskInput = ""
     }
 }
 

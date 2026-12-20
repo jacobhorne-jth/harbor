@@ -14,6 +14,7 @@ public struct TaskRowView: View {
     public let onSelect: () -> Void
     public var onStartTimeBlock: (() -> Void)? = nil
     public var onScheduleOnCalendar: (() -> Void)? = nil
+    public var onSetScheduledDate: ((Date?, Bool) -> Void)? = nil
     public var onMoveToList: ((TaskListType) -> Void)? = nil
     public var onAssignCategory: ((UUID?) -> Void)? = nil
     public var onSetPriority: ((TaskPriority) -> Void)? = nil
@@ -21,6 +22,8 @@ public struct TaskRowView: View {
     public var onDelete: (() -> Void)? = nil
 
     @State private var isHovered = false
+    @State private var showingDatePopover = false
+    @State private var showingCategoryPopover = false
 
     public init(
         task: TaskItem,
@@ -35,6 +38,7 @@ public struct TaskRowView: View {
         onSelect: @escaping () -> Void,
         onStartTimeBlock: (() -> Void)? = nil,
         onScheduleOnCalendar: (() -> Void)? = nil,
+        onSetScheduledDate: ((Date?, Bool) -> Void)? = nil,
         onMoveToList: ((TaskListType) -> Void)? = nil,
         onAssignCategory: ((UUID?) -> Void)? = nil,
         onSetPriority: ((TaskPriority) -> Void)? = nil,
@@ -53,6 +57,7 @@ public struct TaskRowView: View {
         self.onSelect = onSelect
         self.onStartTimeBlock = onStartTimeBlock
         self.onScheduleOnCalendar = onScheduleOnCalendar
+        self.onSetScheduledDate = onSetScheduledDate
         self.onMoveToList = onMoveToList
         self.onAssignCategory = onAssignCategory
         self.onSetPriority = onSetPriority
@@ -116,13 +121,44 @@ public struct TaskRowView: View {
                     HStack(spacing: 12) {
                         if let scheduled = task.scheduledDate, let text = scheduledDisplayText(scheduled) {
                             let isPast = !task.isCompleted && Calendar.current.startOfDay(for: scheduled) < Calendar.current.startOfDay(for: nowReference)
-                            HStack(spacing: 4) {
-                                Image(systemName: "calendar")
-                                    .font(.system(size: 11))
-                                Text(text)
-                                    .font(.system(size: 12.5))
+                            if let onSetScheduledDate {
+                                Button {
+                                    showingDatePopover = true
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "calendar")
+                                            .font(.system(size: 11))
+                                        Text(text)
+                                            .font(.system(size: 12.5))
+                                    }
+                                    .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .harborCursor(.pointingHand)
+                                .popover(isPresented: $showingDatePopover, arrowEdge: .bottom) {
+                                    TaskDatePopover(
+                                        date: Binding(
+                                            get: { task.scheduledDate },
+                                            set: { newDate in onSetScheduledDate(newDate, task.scheduledHasTime) }
+                                        ),
+                                        hasTime: Binding(
+                                            get: { task.scheduledHasTime },
+                                            set: { newHasTime in onSetScheduledDate(task.scheduledDate, newHasTime) }
+                                        ),
+                                        referenceDate: nowReference,
+                                        onSelect: { showingDatePopover = false }
+                                    )
+                                }
+                            } else {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "calendar")
+                                        .font(.system(size: 11))
+                                    Text(text)
+                                        .font(.system(size: 12.5))
+                                }
+                                .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
                             }
-                            .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
                         }
 
                         if let due = task.dueDate {
@@ -137,7 +173,21 @@ public struct TaskRowView: View {
                         }
 
                         if let catID = task.categoryID, let category = categoriesByID[catID] {
-                            CategoryDotLabel(category: category, font: .system(size: 12.5))
+                            if let onAssignCategory {
+                                Button {
+                                    showingCategoryPopover = true
+                                } label: {
+                                    CategoryDotLabel(category: category, font: .system(size: 12.5))
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .harborCursor(.pointingHand)
+                                .popover(isPresented: $showingCategoryPopover, arrowEdge: .bottom) {
+                                    inlineCategoryPopover(currentID: task.categoryID, onAssign: onAssignCategory)
+                                }
+                            } else {
+                                CategoryDotLabel(category: category, font: .system(size: 12.5))
+                            }
                         }
 
                         if showListTag && task.listType == .wantToDo {
@@ -178,6 +228,51 @@ public struct TaskRowView: View {
                         }
                         .buttonStyle(.plain)
                         .help("Start time block")
+                    }
+                    if let onSetScheduledDate, task.isActive {
+                        Button {
+                            showingDatePopover = true
+                        } label: {
+                            Image(systemName: "calendar")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
+                        .help("Set date")
+                        .popover(isPresented: $showingDatePopover, arrowEdge: .bottom) {
+                            TaskDatePopover(
+                                date: Binding(
+                                    get: { task.scheduledDate },
+                                    set: { newDate in onSetScheduledDate(newDate, task.scheduledHasTime) }
+                                ),
+                                hasTime: Binding(
+                                    get: { task.scheduledHasTime },
+                                    set: { newHasTime in onSetScheduledDate(task.scheduledDate, newHasTime) }
+                                ),
+                                referenceDate: nowReference,
+                                onSelect: { showingDatePopover = false }
+                            )
+                        }
+                    }
+                    if let onAssignCategory, !categoriesByID.isEmpty, task.isActive, task.categoryID == nil {
+                        Button {
+                            showingCategoryPopover = true
+                        } label: {
+                            Image(systemName: "folder")
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(.secondary)
+                                .frame(width: 28, height: 28)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
+                        .help("Set category")
+                        .popover(isPresented: $showingCategoryPopover, arrowEdge: .bottom) {
+                            inlineCategoryPopover(currentID: task.categoryID, onAssign: onAssignCategory)
+                        }
                     }
                     if let onScheduleOnCalendar, task.isActive {
                         Button(action: onScheduleOnCalendar) {
@@ -220,6 +315,21 @@ public struct TaskRowView: View {
 
                 if let onStartTimeBlock, task.isActive {
                     Button("Start Time Block", action: onStartTimeBlock)
+                }
+                if let onSetScheduledDate, task.isActive {
+                    Menu("Date") {
+                        ForEach(TaskDatePopover.quickPresets(from: nowReference), id: \.id) { preset in
+                            Button(preset.title) {
+                                onSetScheduledDate(preset.date, false)
+                            }
+                        }
+                        if task.scheduledDate != nil {
+                            Divider()
+                            Button("No date") {
+                                onSetScheduledDate(nil, false)
+                            }
+                        }
+                    }
                 }
                 if let onScheduleOnCalendar, task.isActive {
                     Button("Schedule on Calendar", action: onScheduleOnCalendar)
@@ -286,6 +396,77 @@ public struct TaskRowView: View {
             return task.dueHasTime ? HarborTheme.timeFormatter.string(from: date) : "Due"
         }
         return HarborTheme.shortDateLabel(date, hasTime: task.dueHasTime, reference: nowReference)
+    }
+
+    private func inlineCategoryPopover(currentID: UUID?, onAssign: @escaping (UUID?) -> Void) -> some View {
+        let sorted = categoriesByID.values
+            .filter { !$0.isArchived }
+            .sorted { $0.sortOrder < $1.sortOrder }
+
+        return VStack(alignment: .leading, spacing: 2) {
+            Button {
+                onAssign(nil)
+                showingCategoryPopover = false
+            } label: {
+                HStack(spacing: 9) {
+                    Circle()
+                        .strokeBorder(Color.secondary.opacity(0.6), lineWidth: 1.25)
+                        .frame(width: 10, height: 10)
+                    Text("No category")
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    if currentID == nil {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .harborCursor(.pointingHand)
+
+            if !sorted.isEmpty {
+                Divider().opacity(0.5).padding(.vertical, 2)
+                ForEach(sorted) { cat in
+                    let isSelected = currentID == cat.id
+                    Button {
+                        onAssign(cat.id)
+                        showingCategoryPopover = false
+                    } label: {
+                        HStack(spacing: 9) {
+                            Circle()
+                                .fill(Color(harborHex: cat.colorHex))
+                                .frame(width: 10, height: 10)
+                            Text(cat.name)
+                                .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Spacer(minLength: 8)
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 11, weight: .semibold))
+                                    .foregroundStyle(Color(harborHex: cat.colorHex))
+                            }
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            isSelected ? Color(harborHex: cat.colorHex).opacity(0.14) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 5)
+                        )
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .harborCursor(.pointingHand)
+                }
+            }
+        }
+        .padding(6)
+        .frame(minWidth: 180, maxWidth: 230)
     }
 
     private var checkboxBorderColor: Color {
