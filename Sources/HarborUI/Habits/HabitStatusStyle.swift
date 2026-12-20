@@ -48,43 +48,85 @@ public enum HabitStatusStyle {
 public struct HabitDaySquare: View {
     @Environment(\.colorScheme) private var colorScheme
     public let status: HabitLogStatus
+    public var value: Double = 0
+    public var targetValue: Double = 1
+    public var unit: String = ""
     public let size: CGFloat
     public let isToday: Bool
     public let action: () -> Void
+    public var onMarkDone: (() -> Void)? = nil
     public var onToggleSkip: (() -> Void)? = nil
     public var onClear: (() -> Void)? = nil
 
     public init(
         status: HabitLogStatus,
+        value: Double = 0,
+        targetValue: Double = 1,
+        unit: String = "",
         size: CGFloat = 24,
         isToday: Bool = false,
         action: @escaping () -> Void,
+        onMarkDone: (() -> Void)? = nil,
         onToggleSkip: (() -> Void)? = nil,
         onClear: (() -> Void)? = nil
     ) {
         self.status = status
+        self.value = value
+        self.targetValue = max(1, targetValue)
+        self.unit = unit
         self.size = size
         self.isToday = isToday
         self.action = action
+        self.onMarkDone = onMarkDone
         self.onToggleSkip = onToggleSkip
         self.onClear = onClear
     }
 
     public var body: some View {
         let radius = max(3, size * 0.22)
+        let ratio = min(1.0, max(0.0, value / targetValue))
+
         Button(action: action) {
             ZStack {
-                RoundedRectangle(cornerRadius: radius)
-                    .fill(HabitStatusStyle.fillColor(for: status, colorScheme: colorScheme))
+                if status == .partial {
+                    // Subtle amber track with proportional bottom-up fill so 1/10 clearly differs from 8/10
+                    RoundedRectangle(cornerRadius: radius)
+                        .fill(HabitStatusStyle.partialYellow.opacity(colorScheme == .dark ? 0.18 : 0.16))
+
+                    GeometryReader { geo in
+                        let fillH = max(3, geo.size.height * max(0.12, ratio))
+                        VStack(spacing: 0) {
+                            Spacer(minLength: 0)
+                            Rectangle()
+                                .fill(HabitStatusStyle.partialYellow.opacity(0.92))
+                                .frame(height: fillH)
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: radius))
+                } else {
+                    RoundedRectangle(cornerRadius: radius)
+                        .fill(HabitStatusStyle.fillColor(for: status, colorScheme: colorScheme))
+                }
+
                 RoundedRectangle(cornerRadius: radius)
                     .strokeBorder(
-                        HabitStatusStyle.strokeColor(for: status, isToday: isToday, colorScheme: colorScheme),
+                        status == .partial
+                            ? HabitStatusStyle.partialYellow.opacity(isToday ? 0.95 : 0.55)
+                            : HabitStatusStyle.strokeColor(for: status, isToday: isToday, colorScheme: colorScheme),
                         lineWidth: isToday ? 1.5 : 1
                     )
+
                 if status == .completed {
                     Image(systemName: "checkmark")
                         .font(.system(size: max(8, size * 0.42), weight: .bold))
                         .foregroundStyle(Color.white)
+                } else if status == .partial && size >= 20 {
+                    Text(shortProgressText)
+                        .font(.system(size: size >= 26 ? 8.5 : 7.5, weight: .bold).monospacedDigit())
+                        .foregroundStyle(colorScheme == .dark ? Color.white : Color(red: 0.18, green: 0.14, blue: 0.02))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, 1.5)
                 } else if status == .missed {
                     Image(systemName: "xmark")
                         .font(.system(size: max(8, size * 0.38), weight: .bold))
@@ -99,7 +141,13 @@ public struct HabitDaySquare: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(tooltipText)
         .contextMenu {
+            if let onMarkDone, status != .completed {
+                Button("Mark Done") {
+                    onMarkDone()
+                }
+            }
             if let onToggleSkip {
                 Button(status == .skipped ? "Remove Rest Day" : "Mark Rest / Skip") {
                     onToggleSkip()
@@ -111,5 +159,42 @@ public struct HabitDaySquare: View {
                 }
             }
         }
+    }
+
+    private var shortProgressText: String {
+        let v = Self.formatNumber(value)
+        let t = Self.formatNumber(targetValue)
+        let full = "\(v)/\(t)"
+        if size >= 26 || full.count <= 3 {
+            return full
+        }
+        return v
+    }
+
+    private var tooltipText: String {
+        let v = Self.formatNumber(value)
+        let t = Self.formatNumber(targetValue)
+        let u = unit.trimmingCharacters(in: .whitespacesAndNewlines)
+        switch status {
+        case .partial:
+            return u.isEmpty ? "\(v)/\(t)" : "\(v)/\(t) \(u)"
+        case .completed:
+            return targetValue > 1 ? (u.isEmpty ? "\(v)/\(t)" : "\(v)/\(t) \(u)") : "Done"
+        case .missed:
+            return "Missed"
+        case .skipped:
+            return "Rest day"
+        case .pending:
+            return targetValue > 1 ? (u.isEmpty ? "0/\(t)" : "0/\(t) \(u)") : "Pending"
+        case .unscheduled:
+            return "Not scheduled"
+        }
+    }
+
+    public static func formatNumber(_ num: Double) -> String {
+        if num == num.rounded() {
+            return "\(Int(num))"
+        }
+        return String(format: "%.1f", num)
     }
 }

@@ -40,7 +40,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Implemented `Habits` module (schema `v3` `habits` + `habit_entries`, `HabitAnalytics` with streak/rest-day/avoidance/weekly-frequency logic, `HabitsView` with 7/14/30-day colorful green/yellow/red matrix, `HabitEditorSheet`, sidebar `⌘4`, JSON export, and unit tests).
+- Implemented `Habits` module (schema `v3` `habits` + `habit_entries`, `HabitAnalytics` with streak/rest-day/avoidance/weekly-frequency logic, `HabitsView` with 7/14/30-day colorful green/yellow/red matrix, `HabitEditorSheet`, sidebar `⌘4`, JSON export, and unit tests), including proportional amber fill bars with ratio labels (`4/8`, `5/8`) on partial squares, `Mark Done` context-menu action, live `value/target` subtitles, and softly faded `30D` percentages.
 - Balanced `TodayView`'s right column by stacking a compact interactive `Habits` panel beneath `Schedule` when active habits exist (hiding it when none exist).
 - Replaced `TodayView`'s fixed `minHeight: 520` `GeometryReader` wrapper with viewport-bounded panels using `ViewThatFits` + internal `ScrollView` so both `Tasks` and `Schedule` hug short lists tightly while scrolling smoothly with pinned headers and `+ Add a task...` footer on long lists (stacking in a single vertical `ScrollView` on narrow widths).
 - Added `today-overflow-light.png` and `today-overflow-dark.png` snapshot renders (18 tasks, 15 events) to `HarborSnapshot`.

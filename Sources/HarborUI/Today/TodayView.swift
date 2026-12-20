@@ -529,6 +529,9 @@ public struct TodayView: View {
             ForEach(Array(habits.enumerated()), id: \.element.id) { idx, habit in
                 let entries = store.habitEntries(for: habit.id)
                 let entryMap = HabitAnalytics.entryMap(for: habit.id, in: entries)
+                let todayKey = HabitAnalytics.dayKey(for: now, calendar: cal)
+                let todayVal = entryMap[todayKey]?.value ?? 0
+                let todayStatus = HabitAnalytics.status(for: habit, on: now, entriesByDay: entryMap, now: now, calendar: cal)
                 let streak = HabitAnalytics.currentStreak(for: habit, entries: entries, now: now, weekStartsOn: store.settings.weekStartsOn, calendar: cal)
                 let streakColor = HabitStatusStyle.streakColor(for: streak)
 
@@ -545,6 +548,10 @@ public struct TodayView: View {
                             Text("\(wk.done)/\(wk.target) wk")
                                 .font(.system(size: 11).monospacedDigit())
                                 .foregroundStyle(.secondary)
+                        } else if habit.kind.usesIncrementalValue && todayStatus == .partial {
+                            Text("\(HabitDaySquare.formatNumber(todayVal))/\(HabitDaySquare.formatNumber(habit.targetValue))")
+                                .font(.system(size: 11, weight: .semibold).monospacedDigit())
+                                .foregroundStyle(HabitStatusStyle.partialYellow)
                         }
                     }
 
@@ -552,14 +559,22 @@ public struct TodayView: View {
 
                     HStack(spacing: 4) {
                         ForEach(recent, id: \.self) { day in
+                            let key = HabitAnalytics.dayKey(for: day, calendar: cal)
+                            let val = entryMap[key]?.value ?? 0
                             let st = HabitAnalytics.status(for: habit, on: day, entriesByDay: entryMap, now: now, calendar: cal)
                             let isToday = cal.isDate(day, inSameDayAs: now)
                             HabitDaySquare(
                                 status: st,
+                                value: val,
+                                targetValue: habit.targetValue,
+                                unit: habit.unit,
                                 size: 18,
                                 isToday: isToday,
                                 action: {
                                     store.cycleHabitDay(habitID: habit.id, date: day, now: now, calendar: cal)
+                                },
+                                onMarkDone: {
+                                    store.logHabitDay(habitID: habit.id, date: day, value: habit.targetValue, calendar: cal)
                                 },
                                 onToggleSkip: {
                                     store.toggleSkipHabitDay(habitID: habit.id, date: day, calendar: cal)

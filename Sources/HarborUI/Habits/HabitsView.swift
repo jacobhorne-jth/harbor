@@ -206,7 +206,7 @@ public struct HabitsView: View {
             Text("30D")
                 .font(.system(size: 10.5, weight: .semibold))
                 .tracking(0.5)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.secondary.opacity(0.55))
                 .frame(width: 44, alignment: .trailing)
 
             Color.clear.frame(width: 28, height: 1)
@@ -219,6 +219,9 @@ public struct HabitsView: View {
     private func habitRow(_ habit: Habit, days: [Date], now: Date, calendar: Calendar) -> some View {
         let entries = store.habitEntries(for: habit.id)
         let entryMap = HabitAnalytics.entryMap(for: habit.id, in: entries)
+        let todayKey = HabitAnalytics.dayKey(for: now, calendar: calendar)
+        let todayValue = entryMap[todayKey]?.value ?? 0
+        let todayStatus = HabitAnalytics.status(for: habit, on: now, entriesByDay: entryMap, now: now, calendar: calendar)
         let streak = HabitAnalytics.currentStreak(for: habit, entries: entries, now: now, weekStartsOn: store.settings.weekStartsOn, calendar: calendar)
         let rate = HabitAnalytics.completionRate(for: habit, dayCount: 30, entries: entries, now: now, calendar: calendar)
         let cellSize: CGFloat = range == .month ? 14 : (range == .twoWeeks ? 22 : 28)
@@ -241,6 +244,17 @@ public struct HabitsView: View {
                         Text("\(wk.done)/\(wk.target) this week")
                             .font(.system(size: 11.5).monospacedDigit())
                             .foregroundStyle(wk.done >= wk.target ? HabitStatusStyle.completedGreen : Color.secondary)
+                    } else if habit.kind.usesIncrementalValue {
+                        let unitText = habit.unit.trimmingCharacters(in: .whitespacesAndNewlines)
+                        let ratioText = "\(HabitDaySquare.formatNumber(todayValue))/\(HabitDaySquare.formatNumber(habit.targetValue))"
+                        let fullText = unitText.isEmpty ? ratioText : "\(ratioText) \(unitText)"
+                        Text(fullText)
+                            .font(.system(size: 11.5, weight: todayStatus == .partial ? .semibold : .regular).monospacedDigit())
+                            .foregroundStyle(
+                                todayStatus == .completed
+                                    ? HabitStatusStyle.completedGreen
+                                    : (todayStatus == .partial ? HabitStatusStyle.partialYellow : Color.secondary)
+                            )
                     } else if !habit.targetSummary.isEmpty {
                         Text(habit.targetSummary)
                             .font(.system(size: 11.5))
@@ -256,14 +270,22 @@ public struct HabitsView: View {
 
             HStack(spacing: spacing) {
                 ForEach(days, id: \.self) { day in
+                    let dayKey = HabitAnalytics.dayKey(for: day, calendar: calendar)
+                    let val = entryMap[dayKey]?.value ?? 0
                     let st = HabitAnalytics.status(for: habit, on: day, entriesByDay: entryMap, now: now, calendar: calendar)
                     let isToday = calendar.isDate(day, inSameDayAs: now)
                     HabitDaySquare(
                         status: st,
+                        value: val,
+                        targetValue: habit.targetValue,
+                        unit: habit.unit,
                         size: cellSize,
                         isToday: isToday,
                         action: {
                             store.cycleHabitDay(habitID: habit.id, date: day, now: now, calendar: calendar)
+                        },
+                        onMarkDone: {
+                            store.logHabitDay(habitID: habit.id, date: day, value: habit.targetValue, calendar: calendar)
                         },
                         onToggleSkip: {
                             store.toggleSkipHabitDay(habitID: habit.id, date: day, calendar: calendar)
@@ -286,8 +308,8 @@ public struct HabitsView: View {
             .frame(width: 62, alignment: .trailing)
 
             Text("\(Int((rate * 100).rounded()))%")
-                .font(.system(size: 12.5, weight: .medium).monospacedDigit())
-                .foregroundStyle(rate >= 0.8 ? HabitStatusStyle.completedGreen : (rate >= 0.5 ? HabitStatusStyle.partialYellow : Color.secondary))
+                .font(.system(size: 12, weight: .regular).monospacedDigit())
+                .foregroundStyle(.secondary.opacity(0.42))
                 .frame(width: 44, alignment: .trailing)
 
             Button {
