@@ -59,7 +59,7 @@ public struct ContentView: View {
                         }
                     )
                     .padding(.horizontal, 16)
-                    .padding(.top, 10)
+                    .padding(.vertical, 10)
                 }
 
                 detailView

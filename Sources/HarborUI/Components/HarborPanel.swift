@@ -121,6 +121,7 @@ public struct HarborStripPanel<Content: View>: View {
                 lineWidth: 1
             )
         )
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

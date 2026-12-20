@@ -40,15 +40,13 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
-- Introduced structured-minimalism surface, border, radius, and max-width tokens in `HarborTheme.swift`.
-- Created reusable `HarborPanel`, `HarborStripPanel`, `HarborEmptyState`, and `HarborPanelAction` components in `HarborPanel.swift`.
-- Redesigned `TodayView` with distinct rectangular Tasks and Schedule panels, anchored inline add footer, aligned empty states, and `1040pt` centered layout.
-- Updated `SidebarView`, `ContentView`, and `ActiveTimeBlockBar` to align with the new surface hierarchy.
-- Added empty-state (Light/Dark) and wide-window (`1480×860`) Today snapshots to `HarborSnapshot`.
+- Rebuilt `TimeGridView`, `MonthGridView`, `AgendaListView`, and `CalendarView` with solid Google Calendar-style surfaces, opaque category-colored event blocks with white text, half-hour grid lines, exact Y-centered hour labels, and a non-occluding current-time indicator.
+- Fixed `HarborStripPanel` and calendar day-header vertical sizing with `.fixedSize(horizontal: false, vertical: true)`.
+- Added structured-minimalism `HarborTheme` tokens and `HarborPanel` components powering `TodayView` and `AgendaListView`.
 
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
 - `swift test` passed 29/29 tests across 7 suites.
-- Inspected populated, empty, and wide-window Today snapshots in Light and Dark modes via `HarborSnapshot`.
+- Inspected updated Light/Dark snapshots for Calendar (Week, Month, Agenda) and Today.
 - Rebuilt and ad-hoc signed `build/Harbor.app`.

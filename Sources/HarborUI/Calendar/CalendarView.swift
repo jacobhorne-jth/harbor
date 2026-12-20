@@ -2,6 +2,7 @@ import SwiftUI
 import HarborCore
 
 public struct CalendarView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     @State private var mode: CalendarViewMode
     @State private var anchorDate: Date
@@ -36,7 +37,9 @@ public struct CalendarView: View {
         VStack(spacing: 0) {
             toolbar
 
-            Divider().opacity(0.6)
+            Rectangle()
+                .fill(HarborTheme.border(colorScheme))
+                .frame(height: 1)
 
             switch mode {
             case .day:
@@ -107,6 +110,7 @@ public struct CalendarView: View {
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
         }
+        .background(HarborTheme.panelBackground(colorScheme))
     }
 
     private var toolbar: some View {
@@ -193,7 +197,8 @@ public struct CalendarView: View {
             .help("New event")
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 14)
+        .padding(.vertical, 12)
+        .background(HarborTheme.panelHeaderBackground(colorScheme))
     }
 
     private var periodTitle: String {

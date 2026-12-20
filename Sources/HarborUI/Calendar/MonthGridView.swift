@@ -2,6 +2,7 @@ import SwiftUI
 import HarborCore
 
 public struct MonthGridView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     public let anchorDate: Date
     public let occurrences: [CalendarEventOccurrence]
@@ -34,19 +35,26 @@ public struct MonthGridView: View {
             let weekday = ((store.settings.weekStartsOn - 1 + offset) % 7) + 1
             return RecurrenceRule.shortWeekdayName(weekday).uppercased()
         }
+        let panelBg = HarborTheme.panelBackground(colorScheme)
+        let headerBg = HarborTheme.panelHeaderBackground(colorScheme)
+        let gridBorder = HarborTheme.border(colorScheme)
 
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(headerWeekdays, id: \.self) { label in
                     Text(label)
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .tracking(0.4)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 8)
+                        .padding(.vertical, 9)
                 }
             }
+            .background(headerBg)
 
-            Divider().opacity(0.6)
+            Rectangle()
+                .fill(gridBorder)
+                .frame(height: 1)
 
             GeometryReader { geo in
                 let rowCount = max(1, days.count / 7)
@@ -61,9 +69,9 @@ public struct MonthGridView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
                                 Text("\(cal.component(.day, from: day))")
-                                    .font(.system(size: 11.5, weight: isToday ? .semibold : .regular).monospacedDigit())
-                                    .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color.secondary.opacity(0.5)))
-                                    .frame(width: 22, height: 22)
+                                    .font(.system(size: 11.5, weight: isToday ? .semibold : .medium).monospacedDigit())
+                                    .foregroundStyle(isToday ? Color.white : (inMonth ? Color.primary : Color.secondary.opacity(0.45)))
+                                    .frame(width: 24, height: 24)
                                     .background(isToday ? Color.accentColor : Color.clear, in: Circle())
                                 Spacer()
                             }
@@ -73,26 +81,21 @@ public struct MonthGridView: View {
                                 Button {
                                     onSelectEvent(occ.event)
                                 } label: {
-                                    HStack(spacing: 4) {
-                                        Circle()
-                                            .fill(color)
-                                            .frame(width: 5, height: 5)
-                                        Text(occ.event.title)
-                                            .font(.system(size: 10.5))
-                                            .foregroundStyle(.primary)
-                                            .lineLimit(1)
-                                    }
-                                    .padding(.horizontal, 4)
-                                    .padding(.vertical, 1.5)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(color.opacity(0.11), in: RoundedRectangle(cornerRadius: 3))
+                                    Text(occ.event.title)
+                                        .font(.system(size: 10.5, weight: .semibold))
+                                        .foregroundStyle(.white)
+                                        .lineLimit(1)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 2)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .background(colorScheme == .dark ? color.opacity(0.86) : color, in: RoundedRectangle(cornerRadius: 3))
                                 }
                                 .buttonStyle(.plain)
                             }
 
                             if dayEvents.count > 3 {
                                 Text("+\(dayEvents.count - 3) more")
-                                    .font(.system(size: 9.5))
+                                    .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(.secondary)
                                     .padding(.leading, 4)
                             }
@@ -101,18 +104,20 @@ public struct MonthGridView: View {
                         }
                         .padding(6)
                         .frame(height: cellHeight, alignment: .topLeading)
+                        .background(inMonth ? panelBg : headerBg.opacity(0.65))
                         .contentShape(Rectangle())
                         .onTapGesture {
                             onSelectDay(day)
                         }
                         .overlay(
                             Rectangle()
-                                .strokeBorder(HarborTheme.hairline, lineWidth: 0.5)
+                                .strokeBorder(gridBorder, lineWidth: 0.5)
                         )
                     }
                 }
             }
         }
+        .background(panelBg)
     }
 
     private func occurrencesFor(day: Date, calendar: Calendar) -> [CalendarEventOccurrence] {

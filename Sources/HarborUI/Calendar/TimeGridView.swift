@@ -2,6 +2,7 @@ import SwiftUI
 import HarborCore
 
 public struct TimeGridView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     public let days: [Date]
     public let occurrences: [CalendarEventOccurrence]
@@ -10,8 +11,9 @@ public struct TimeGridView: View {
     public let onSelectEvent: (CalendarEvent) -> Void
     public let onSelectTask: (TaskItem) -> Void
 
-    private let hourHeight: CGFloat = 52
-    private let gutterWidth: CGFloat = 54
+    private let hourHeight: CGFloat = 56
+    private let gutterWidth: CGFloat = 58
+    private let gridTopPadding: CGFloat = 12
 
     @State private var dragCreateDayIndex: Int? = nil
     @State private var dragCreateStartMinute: Int = 0
@@ -43,91 +45,157 @@ public struct TimeGridView: View {
 
     public var body: some View {
         let cal = Calendar.current
+        let gridBorder = HarborTheme.border(colorScheme)
+        let subtleBorder = HarborTheme.borderSubtle(colorScheme)
+        let panelBg = HarborTheme.panelBackground(colorScheme)
+        let headerBg = HarborTheme.panelHeaderBackground(colorScheme)
+
         VStack(spacing: 0) {
-            // Day column headers
+            // Day column headers (solid Google Calendar header band)
             HStack(spacing: 0) {
-                Color.clear.frame(width: gutterWidth, height: 1)
+                Color.clear
+                    .frame(width: gutterWidth, height: 1)
 
-                ForEach(days, id: \.self) { day in
+                ForEach(Array(days.enumerated()), id: \.offset) { idx, day in
                     let isToday = cal.isDate(day, inSameDayAs: nowReference)
-                    VStack(spacing: 2) {
-                        Text(HarborTheme.weekdayShortFormatter.string(from: day).uppercased())
-                            .font(.system(size: 10, weight: .medium))
-                            .foregroundStyle(isToday ? Color.accentColor : Color.secondary)
+                    HStack(spacing: 0) {
+                        Rectangle()
+                            .fill(subtleBorder)
+                            .frame(width: 1)
 
-                        Text("\(cal.component(.day, from: day))")
-                            .font(.system(size: 15, weight: isToday ? .semibold : .regular).monospacedDigit())
-                            .foregroundStyle(isToday ? Color.white : Color.primary)
-                            .frame(width: 26, height: 26)
-                            .background(isToday ? Color.accentColor : Color.clear, in: Circle())
+                        VStack(spacing: 3) {
+                            Text(HarborTheme.weekdayShortFormatter.string(from: day).uppercased())
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .tracking(0.4)
+                                .foregroundStyle(isToday ? Color.accentColor : Color.secondary)
+
+                            Text("\(cal.component(.day, from: day))")
+                                .font(.system(size: 18, weight: isToday ? .semibold : .medium).monospacedDigit())
+                                .foregroundStyle(isToday ? Color.white : Color.primary)
+                                .frame(width: 32, height: 32)
+                                .background(isToday ? Color.accentColor : Color.clear, in: Circle())
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 8)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
                 }
             }
+            .background(headerBg)
+            .fixedSize(horizontal: false, vertical: true)
 
             // All-day & optional task markers strip
             if hasAllDayOrTaskRow {
+                Rectangle()
+                    .fill(subtleBorder)
+                    .frame(height: 1)
+
                 HStack(alignment: .top, spacing: 0) {
                     Text("All day")
-                        .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
                         .frame(width: gutterWidth, alignment: .trailing)
                         .padding(.trailing, 8)
-                        .padding(.top, 4)
+                        .padding(.top, 6)
 
-                    ForEach(days, id: \.self) { day in
-                        VStack(alignment: .leading, spacing: 2) {
-                            ForEach(allDayOccurrences(for: day)) { occ in
-                                allDayPill(occ)
+                    ForEach(Array(days.enumerated()), id: \.offset) { _, day in
+                        HStack(alignment: .top, spacing: 0) {
+                            Rectangle()
+                                .fill(subtleBorder)
+                                .frame(width: 1)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                ForEach(allDayOccurrences(for: day)) { occ in
+                                    allDayPill(occ)
+                                }
+                                ForEach(dayTasks(for: day)) { entry in
+                                    taskPill(entry.task, isDeadline: entry.isDeadline)
+                                }
                             }
-                            ForEach(dayTasks(for: day)) { entry in
-                                taskPill(entry.task, isDeadline: entry.isDeadline)
-                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 3)
+                            .padding(.vertical, 4)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 2)
-                        .padding(.vertical, 3)
                     }
                 }
-                .padding(.bottom, 4)
+                .background(panelBg)
+                .fixedSize(horizontal: false, vertical: true)
             }
 
-            Divider().opacity(0.6)
+            Rectangle()
+                .fill(gridBorder)
+                .frame(height: 1)
 
-            // Scrollable hourly grid
+            // Scrollable hourly grid — gutter labels and hour lines share exact Y coordinates
             ScrollViewReader { proxy in
                 ScrollView {
                     HStack(alignment: .top, spacing: 0) {
-                        // Hour gutter
+                        // Hour gutter (VStack anchors offset slightly above hour line + exact Y-aligned labels)
                         VStack(spacing: 0) {
                             ForEach(0..<24, id: \.self) { hour in
-                                Text(hourLabel(hour))
-                                    .font(.system(size: 10).monospacedDigit())
-                                    .foregroundStyle(.tertiary)
-                                    .frame(width: gutterWidth, height: hourHeight, alignment: .topTrailing)
-                                    .padding(.trailing, 8)
-                                    .padding(.top, 2)
-                                    .id(hour)
+                                Color.clear
+                                    .frame(width: gutterWidth, height: hourHeight)
+                                    .overlay(alignment: .top) {
+                                        Color.clear
+                                            .frame(height: 1)
+                                            .offset(y: -14)
+                                            .id(hour)
+                                    }
                             }
                         }
-                        .frame(width: gutterWidth)
+                        .overlay(alignment: .topLeading) {
+                            ForEach(1..<24, id: \.self) { hour in
+                                Text(hourLabel(hour))
+                                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: gutterWidth - 8, height: 14, alignment: .trailing)
+                                    .position(
+                                        x: (gutterWidth - 8) / 2,
+                                        y: CGFloat(hour) * hourHeight
+                                    )
+                            }
+                        }
+                        .frame(width: gutterWidth, height: hourHeight * 24)
+                        .background(panelBg)
 
-                        // Columns
+                        // Day columns
                         GeometryReader { geo in
                             let colWidth = geo.size.width / CGFloat(max(1, days.count))
                             ZStack(alignment: .topLeading) {
-                                // Horizontal hour lines
-                                ForEach(0..<24, id: \.self) { hour in
-                                    Rectangle()
-                                        .fill(HarborTheme.hairline)
-                                        .frame(height: 1)
-                                        .offset(y: CGFloat(hour) * hourHeight)
+                                // Solid panel backdrop
+                                panelBg
+
+                                // Subtle tint behind Today's column
+                                ForEach(Array(days.enumerated()), id: \.offset) { idx, day in
+                                    if cal.isDate(day, inSameDayAs: nowReference) && days.count > 1 {
+                                        Rectangle()
+                                            .fill(Color.accentColor.opacity(colorScheme == .dark ? 0.035 : 0.02))
+                                            .frame(width: colWidth, height: hourHeight * 24)
+                                            .offset(x: CGFloat(idx) * colWidth)
+                                    }
                                 }
 
-                                // Vertical day dividers + drag-create surfaces
+                                // Horizontal hour lines (crisp) and half-hour lines (subtle)
+                                ForEach(0..<24, id: \.self) { hour in
+                                    Rectangle()
+                                        .fill(gridBorder)
+                                        .frame(width: geo.size.width, height: 1)
+                                        .offset(y: CGFloat(hour) * hourHeight)
+
+                                    Rectangle()
+                                        .fill(subtleBorder.opacity(colorScheme == .dark ? 0.45 : 0.55))
+                                        .frame(width: geo.size.width, height: 1)
+                                        .offset(y: (CGFloat(hour) + 0.5) * hourHeight)
+                                }
+
+                                // Vertical day dividers, drag-create surfaces, events, and current-time line
                                 ForEach(Array(days.enumerated()), id: \.offset) { idx, day in
                                     ZStack(alignment: .topLeading) {
+                                        // Full-height left border separating gutter / adjacent day
+                                        Rectangle()
+                                            .fill(gridBorder)
+                                            .frame(width: 1, height: hourHeight * 24)
+
+                                        // Click/drag empty slot to create event
                                         Color.clear
                                             .contentShape(Rectangle())
                                             .gesture(
@@ -153,47 +221,48 @@ public struct TimeGridView: View {
                                                     }
                                             )
 
+                                        // Drag-create preview tile
                                         if dragCreateDayIndex == idx {
                                             let topMin = min(dragCreateStartMinute, dragCreateCurrentMinute)
                                             let bottomMin = max(topMin + 15, max(dragCreateStartMinute, dragCreateCurrentMinute))
                                             RoundedRectangle(cornerRadius: 4)
-                                                .fill(Color.accentColor.opacity(0.18))
+                                                .fill(Color.accentColor.opacity(0.85))
                                                 .overlay(
                                                     RoundedRectangle(cornerRadius: 4)
-                                                        .strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 1)
+                                                        .strokeBorder(panelBg, lineWidth: 1)
                                                 )
                                                 .frame(width: max(8, colWidth - 6), height: CGFloat(bottomMin - topMin) / 60.0 * hourHeight)
                                                 .offset(x: 3, y: CGFloat(topMin) / 60.0 * hourHeight)
+                                                .zIndex(5)
                                         }
 
-                                        // Positioned events
+                                        // Positioned solid event tiles
                                         let positioned = CalendarLayout.layoutDayEvents(occurrences, day: day, calendar: cal)
                                         ForEach(positioned) { item in
-                                            eventBlock(item, day: day, dayIndex: idx, colWidth: colWidth)
+                                            eventBlock(item, day: day, dayIndex: idx, colWidth: colWidth, panelBg: panelBg)
                                         }
 
-                                        // Current time indicator (behind event text)
+                                        // Current time indicator (line behind event text, dot clearly on column edge)
                                         if cal.isDate(day, inSameDayAs: nowReference) {
                                             let comps = cal.dateComponents([.hour, .minute], from: nowReference)
                                             let frac = Double(comps.hour ?? 0) + Double(comps.minute ?? 0) / 60.0
-                                            HStack(spacing: 0) {
-                                                Circle()
-                                                    .fill(HarborTheme.overdueColor)
-                                                    .frame(width: 7, height: 7)
-                                                    .offset(x: -3.5)
-                                                Rectangle()
-                                                    .fill(HarborTheme.overdueColor.opacity(0.75))
-                                                    .frame(height: 1.5)
-                                            }
-                                            .frame(width: colWidth)
-                                            .offset(y: CGFloat(frac) * hourHeight - 3.5)
-                                            .zIndex(0.5)
-                                        }
-
-                                        if idx > 0 {
                                             Rectangle()
-                                                .fill(HarborTheme.hairline)
-                                                .frame(width: 1, height: hourHeight * 24)
+                                                .fill(HarborTheme.overdueColor)
+                                                .frame(width: colWidth, height: 2)
+                                                .position(
+                                                    x: colWidth / 2,
+                                                    y: CGFloat(frac) * hourHeight
+                                                )
+                                                .zIndex(1.5)
+
+                                            Circle()
+                                                .fill(HarborTheme.overdueColor)
+                                                .frame(width: 9, height: 9)
+                                                .position(
+                                                    x: 0,
+                                                    y: CGFloat(frac) * hourHeight
+                                                )
+                                                .zIndex(5)
                                         }
                                     }
                                     .frame(width: colWidth, height: hourHeight * 24)
@@ -203,33 +272,41 @@ public struct TimeGridView: View {
                         }
                         .frame(height: hourHeight * 24)
                     }
-                    .padding(.top, 14)
-                    .padding(.bottom, 8)
+                    .padding(.top, gridTopPadding)
+                    .padding(.bottom, 12)
+                    .background(panelBg)
                 }
+                .background(panelBg)
                 .onAppear {
                     proxy.scrollTo(store.settings.calendarScrollHour, anchor: .top)
                 }
+                .onChange(of: store.settings.calendarScrollHour) { _, target in
+                    proxy.scrollTo(target, anchor: .top)
+                }
             }
         }
+        .background(panelBg)
     }
 
     private func eventBlock(
         _ item: PositionedEventOccurrence,
         day: Date,
         dayIndex: Int,
-        colWidth: CGFloat
+        colWidth: CGFloat,
+        panelBg: Color
     ) -> some View {
         let event = item.occurrence.event
-        let color = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
+        let baseColor = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
         let innerWidth = (colWidth - 6) / CGFloat(item.columnCount)
         let xOffset = 3 + CGFloat(item.column) * innerWidth
         let baseY = CGFloat(item.startHour) * hourHeight
-        let baseHeight = max(20, CGFloat(item.endHour - item.startHour) * hourHeight - 2)
+        let baseHeight = max(22, CGFloat(item.endHour - item.startHour) * hourHeight - 2)
 
         let isMoving = movingEventID == event.id
         let isResizing = resizingEventID == event.id
-        let displayedHeight = max(18, baseHeight + (isResizing ? resizeDeltaY : 0))
+        let displayedHeight = max(20, baseHeight + (isResizing ? resizeDeltaY : 0))
         let linkedTask = event.linkedTaskID.flatMap { store.tasksByID[$0] }
+        let isPast = item.occurrence.endAt <= nowReference
 
         return ZStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 2) {
@@ -239,41 +316,37 @@ public struct TimeGridView: View {
                             store.toggleTaskCompletion(id: linkedTask.id)
                         } label: {
                             Image(systemName: linkedTask.isCompleted ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 10))
-                                .foregroundStyle(color)
+                                .font(.system(size: 10.5, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.95))
                         }
                         .buttonStyle(.plain)
                     }
 
                     Text(event.title)
-                        .font(.system(size: item.columnCount > 1 ? 10.5 : 11.5, weight: .medium))
-                        .foregroundStyle(.primary)
+                        .font(.system(size: item.columnCount > 1 ? 10.5 : 11.5, weight: .semibold))
+                        .foregroundStyle(.white)
                         .strikethrough(linkedTask?.isCompleted == true)
                         .lineLimit(1)
                 }
 
-                if displayedHeight >= 34 {
-                    Text("\(HarborTheme.timeFormatter.string(from: item.occurrence.startAt)) – \(HarborTheme.timeFormatter.string(from: item.occurrence.endAt))")
-                        .font(.system(size: 10).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                if displayedHeight >= 36 {
+                    Text(shortTimeRange(start: item.occurrence.startAt, end: item.occurrence.endAt))
+                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.88))
                         .lineLimit(1)
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 6)
-            .padding(.vertical, 4)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 5)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(color.opacity(0.14), in: RoundedRectangle(cornerRadius: 4))
-            .background(eventBackdrop, in: RoundedRectangle(cornerRadius: 4))
-            .overlay(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 1.5)
-                    .fill(color)
-                    .frame(width: 3)
-                    .padding(.vertical, 2)
-            }
+            .background(
+                eventFill(baseColor, isPast: isPast),
+                in: RoundedRectangle(cornerRadius: 4)
+            )
             .overlay(
                 RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(color.opacity(isMoving || isResizing ? 0.8 : 0.25), lineWidth: 1)
+                    .strokeBorder(isMoving || isResizing ? Color.white.opacity(0.9) : panelBg, lineWidth: 1)
             )
             .contentShape(Rectangle())
             .onTapGesture {
@@ -331,7 +404,7 @@ public struct TimeGridView: View {
                         }
                 )
         }
-        .frame(width: max(12, innerWidth - 2), height: displayedHeight)
+        .frame(width: max(14, innerWidth - 2), height: displayedHeight)
         .offset(
             x: xOffset + (isMoving ? moveOffset.width : 0),
             y: baseY + (isMoving ? moveOffset.height : 0)
@@ -345,13 +418,13 @@ public struct TimeGridView: View {
             onSelectEvent(occ.event)
         } label: {
             Text(occ.event.title)
-                .font(.caption2.weight(.medium))
+                .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(color.opacity(0.16), in: RoundedRectangle(cornerRadius: 3))
-                .foregroundStyle(.primary)
+                .background(color, in: RoundedRectangle(cornerRadius: 4))
+                .foregroundStyle(.white)
         }
         .buttonStyle(.plain)
     }
@@ -363,19 +436,34 @@ public struct TimeGridView: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: isDeadline ? "flag.fill" : "circle")
-                    .font(.system(size: 8))
+                    .font(.system(size: 8.5, weight: .semibold))
                     .foregroundStyle(color)
                 Text(task.title)
-                    .font(.caption2)
+                    .font(.system(size: 10.5, weight: .medium))
                     .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary.opacity(0.85))
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 1)
+            .padding(.horizontal, 5)
+            .padding(.vertical, 2.5)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 3))
+            .background(HarborTheme.controlSurface(colorScheme), in: RoundedRectangle(cornerRadius: 3))
+            .overlay(
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
+            )
         }
         .buttonStyle(.plain)
+    }
+
+    private func eventFill(_ baseColor: Color, isPast: Bool) -> Color {
+        if colorScheme == .dark {
+            return isPast ? baseColor.opacity(0.62) : baseColor.opacity(0.88)
+        }
+        return isPast ? baseColor.opacity(0.72) : baseColor
+    }
+
+    private func shortTimeRange(start: Date, end: Date) -> String {
+        "\(HarborTheme.timeFormatter.string(from: start)) – \(HarborTheme.timeFormatter.string(from: end))"
     }
 
     private var hasAllDayOrTaskRow: Bool {
@@ -453,17 +541,8 @@ public struct TimeGridView: View {
     }
 
     private func hourLabel(_ hour: Int) -> String {
-        if hour == 0 { return "" }
         let cal = Calendar.current
         let d = cal.date(bySettingHour: hour, minute: 0, second: 0, of: nowReference) ?? nowReference
         return HarborTheme.hourLabelFormatter.string(from: d)
-    }
-
-    private var eventBackdrop: Color {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color(uiColor: .systemBackground)
-        #endif
     }
 }
