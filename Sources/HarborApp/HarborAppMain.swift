@@ -1,0 +1,77 @@
+import SwiftUI
+import HarborCore
+import HarborUI
+
+@main
+struct HarborApp: App {
+    @State private var store: HarborStore
+
+    init() {
+        let repository: HarborRepository
+        do {
+            repository = try HarborRepository.openDefault()
+        } catch {
+            fatalError("Failed to initialize Harbor database: \(error.localizedDescription)")
+        }
+        _store = State(initialValue: HarborStore(repository: repository))
+    }
+
+    var body: some Scene {
+        WindowGroup("Harbor") {
+            ContentView(store: store)
+                .frame(minWidth: 920, minHeight: 620)
+                .preferredColorScheme(store.settings.appearanceMode.colorScheme)
+        }
+        .defaultSize(width: 1220, height: 780)
+        .commands {
+            CommandGroup(replacing: .newItem) {
+                Button("Quick Add") {
+                    NotificationCenter.default.post(name: .harborQuickAdd, object: nil)
+                }
+                .keyboardShortcut("n", modifiers: [.command])
+
+                Button("Quick Add (Global)") {
+                    NotificationCenter.default.post(name: .harborQuickAdd, object: nil)
+                }
+                .keyboardShortcut("k", modifiers: [.command])
+            }
+
+            CommandGroup(replacing: .undoRedo) {
+                Button(store.nextUndoLabel.map { "Undo \($0)" } ?? "Undo") {
+                    store.undo()
+                }
+                .keyboardShortcut("z", modifiers: [.command])
+                .disabled(!store.canUndo)
+            }
+
+            CommandMenu("Navigate") {
+                Button("Today") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.today)
+                }
+                .keyboardShortcut("1", modifiers: [.command])
+
+                Button("Calendar") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.calendar)
+                }
+                .keyboardShortcut("2", modifiers: [.command])
+
+                Button("Tasks") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.tasks)
+                }
+                .keyboardShortcut("3", modifiers: [.command])
+
+                Button("Time Blocks") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.timeBlocks)
+                }
+                .keyboardShortcut("4", modifiers: [.command])
+
+                Divider()
+
+                Button("Settings") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.settings)
+                }
+                .keyboardShortcut(",", modifiers: [.command])
+            }
+        }
+    }
+}
