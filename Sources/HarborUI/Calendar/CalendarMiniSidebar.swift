@@ -9,6 +9,7 @@ public struct CalendarMiniSidebar: View {
 
     @State private var displayedMonth: Date
     @State private var colorPopoverCategoryID: UUID? = nil
+    @State private var showingNewCategory: Bool = false
 
     public init(
         store: HarborStore,
@@ -43,6 +44,9 @@ public struct CalendarMiniSidebar: View {
                 || cal.component(.year, from: newDate) != cal.component(.year, from: displayedMonth) {
                 displayedMonth = newDate
             }
+        }
+        .sheet(isPresented: $showingNewCategory) {
+            NewCategorySheet(store: store)
         }
     }
 
@@ -137,10 +141,25 @@ public struct CalendarMiniSidebar: View {
 
     private var categoriesChecklist: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Categories")
-                .font(.system(size: 12.5, weight: .semibold))
-                .foregroundStyle(.primary.opacity(0.88))
-                .padding(.horizontal, 4)
+            HStack {
+                Text("Categories")
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary.opacity(0.88))
+                Spacer()
+                Button {
+                    showingNewCategory = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+                .help("New category")
+            }
+            .padding(.horizontal, 4)
 
             if store.activeCategories.isEmpty {
                 Text("None yet")

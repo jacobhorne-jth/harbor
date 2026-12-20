@@ -51,6 +51,7 @@ public struct QuickEventPopover: View {
     @State private var editingTime = false
     @State private var editingLocation = false
     @State private var editingNotes = false
+    @State private var showingNewCategory = false
     @FocusState private var titleFocused: Bool
 
     private let reminderOptions: [(String, Int?)] = [
@@ -252,6 +253,10 @@ public struct QuickEventPopover: View {
                                 ForEach(store.activeCategories) { item in
                                     Button(item.name) { pending.categoryID = item.id }
                                 }
+                                Divider()
+                                Button("New category…") {
+                                    showingNewCategory = true
+                                }
                             } label: {
                                 Text(cat?.name ?? "No category")
                                     .font(.system(size: 13.5, weight: .medium))
@@ -313,6 +318,11 @@ public struct QuickEventPopover: View {
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.55 : 0.18), radius: 18, y: 8)
         .onAppear {
             titleFocused = true
+        }
+        .sheet(isPresented: $showingNewCategory) {
+            NewCategorySheet(store: store) { created in
+                pending.categoryID = created.id
+            }
         }
     }
 

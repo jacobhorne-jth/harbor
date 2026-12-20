@@ -218,3 +218,121 @@ public struct CategoryColorPopover: View {
         }
     }
 }
+
+/// Reusable modal for creating a shared category anywhere (with presets, custom color wheel, hex input, and live preview).
+public struct NewCategorySheet: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+    @Bindable public var store: HarborStore
+    public var onCreated: ((HarborCategory) -> Void)?
+
+    @State private var name: String = ""
+    @State private var colorHex: String = ColorPreset.defaults[1].hex
+    @State private var hexDraft: String = ColorPreset.defaults[1].hex
+    @FocusState private var nameFocused: Bool
+
+    public init(store: HarborStore, onCreated: ((HarborCategory) -> Void)? = nil) {
+        self.store = store
+        self.onCreated = onCreated
+    }
+
+    public var body: some View {
+        let customPreview = liveEventPreviewColor
+
+        VStack(alignment: .leading, spacing: 16) {
+            Text("New Category")
+                .font(.system(size: 16.5, weight: .semibold))
+
+            HarborInputBox(height: 40) {
+                TextField("Category name", text: $name)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14.5))
+                    .focused($nameFocused)
+                    .onSubmit(create)
+            }
+
+            VStack(alignment: .leading, spacing: 10) {
+                ColorPresetPicker(colorHex: $colorHex, showsHexField: true)
+
+                HStack(spacing: 10) {
+                    Text("Hex")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+
+                    TextField("#3B82F6", text: $hexDraft)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5, weight: .medium).monospaced())
+                        .frame(width: 78)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(HarborTheme.controlSurface(colorScheme), in: RoundedRectangle(cornerRadius: 5))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 5)
+                                .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
+                        )
+                        .onSubmit {
+                            let normalized = HexColorParser.normalize(hexDraft)
+                            colorHex = normalized
+                            hexDraft = normalized
+                        }
+
+                    Spacer()
+
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(Color(harborHex: colorHex))
+                            .frame(width: 8, height: 8)
+                        Text(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Preview" : name)
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(HarborTheme.contrastingInk(on: customPreview))
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5)
+                    .background(customPreview, in: RoundedRectangle(cornerRadius: 4))
+                }
+            }
+
+            Rectangle()
+                .fill(HarborTheme.borderSubtle(colorScheme))
+                .frame(height: 1)
+
+            HStack {
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
+                    .keyboardShortcut(.cancelAction)
+
+                Spacer()
+
+                Button("Add Category", action: create)
+                    .buttonStyle(HarborPrimaryButtonStyle())
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(22)
+        .frame(width: 420)
+        .background(HarborTheme.panelBackground(colorScheme))
+        .onChange(of: colorHex) { _, newValue in
+            hexDraft = HexColorParser.normalize(newValue)
+        }
+        .onAppear {
+            nameFocused = true
+        }
+    }
+
+    private var liveEventPreviewColor: Color {
+        let tempID = UUID()
+        let tempCat = HarborCategory(id: tempID, name: "", colorHex: colorHex)
+        return HarborTheme.eventFillColor(for: tempID, in: [tempID: tempCat], colorScheme: colorScheme)
+    }
+
+    private func create() {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        if let created = store.createCategory(name: trimmed, colorHex: HexColorParser.normalize(colorHex)) {
+            onCreated?(created)
+        }
+        dismiss()
+    }
+}

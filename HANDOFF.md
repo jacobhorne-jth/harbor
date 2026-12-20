@@ -49,6 +49,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
 - Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
 - Fixed a 99% CPU launch hang caused by `TimelineView(.periodic)` inside `MenuBarExtra`'s `label:` triggering a synchronous `MenuBarExtraController.updateButton` layout loop on macOS 27.2; replaced it with a lightweight `1s` `.task` ticker and plain monospaced timer text.
+- Added reusable `NewCategorySheet` (8 presets, custom macOS `ColorPicker`, `#HEX` field, and live calendar-tile preview), wired to a `+` button on `Categories` in `CalendarMiniSidebar` and a `New category…` option in `QuickEventPopover`.
 - Added historical habit editing: `< >` / `Today` period navigation in `HabitsView` to browse past weeks/months, plus right-click **`Edit entry…`** (`HabitDayEditorSheet`) for setting exact values, `Done` / `Rest / Skip` / `Slipped`, notes, or clearing any day, and explicit `Mark Missed` for avoidance habits; verified via unit test that backfilling missed past days immediately restores streaks and live completion rates.
 
 ## Verification
