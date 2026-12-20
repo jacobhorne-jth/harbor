@@ -12,9 +12,9 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - **State (`HarborCore/Store`):** `@MainActor @Observable HarborStore` with undo stack (clearing tombstones when undoing event/block deletions), recurring task completion history, safe category/label deletion, single active time block enforcement, and task-to-calendar linking.
 - **Sync Abstraction (`HarborCore/Integrations`):** `CalendarSyncProvider` protocol and honest unconfigured `GoogleCalendarSyncProvider`.
 - **macOS UI (`HarborUI` / `HarborApp`):**
-  - Collapsible sidebar shell (`Today`, `Calendar`, `Tasks`, `Time Blocks`, `Settings`), keyboard shortcuts, and global Quick Add modal.
-  - **Today:** Date header + quick add, live timestamp-based active time block banner (hidden when idle), `Up Next` / `Now` bar (hidden when idle), 60/40 Tasks and chronological Schedule columns (`Have to Do` only by default, overdue separated, deduplicated), task context menus.
-  - **Tasks:** Inbox, Today, Upcoming, `Have to Do`, `Want to Do`, per-category views, Completed history (including recurring records), recoverable Trash, inline natural-language creation, drag-and-drop reordering, right-click context menus (move list, assign category, priority, track, schedule, delete/restore), search, label filtering, full task editor.
+  - Collapsible sidebar shell (`Today`, `Calendar`, `Tasks`, `Time Blocks`, `Settings`), keyboard shortcuts, global Quick Add modal, transient undo confirmation toast, and macOS `MenuBarExtra` timer/quick-start popover.
+  - **Today:** Date header + quick add, live timestamp-based active time block banner (hidden when idle), `Up Next` / `Now` bar (hidden when idle), 60/40 Tasks and chronological Schedule columns (`Have to Do` only by default, overdue separated, deduplicated), task context menus, and linked-event indicators.
+  - **Tasks:** Inbox, Today, Upcoming, `Have to Do`, `Want to Do`, per-category views, Completed history (including recurring records), recoverable Trash, inline natural-language creation, drag-and-drop reordering, right-click context menus (move list, assign category, priority, track, schedule via `ScheduleTaskSheet`, delete/restore), search, label filtering, full task editor.
   - **Calendar:** Day, Week (default), Month, and Agenda views; all-day/multi-day strip; current-time indicator behind opaque event cards; overlapping column layout; click/drag create, drag reschedule, bottom-edge resize (15-minute snaps); right-click event context menu; category visibility filters; linked task completion.
   - **Time Blocks:** Start sheet with user-defined categories and task/event links; live active tracking persisted across restarts; edit sheet with separate elapsed and 15-minute adjusted duration plus quick Reset button; manual retrospective logging; Day/Week/Month/Custom analytics with category breakdowns and Swift Charts daily bars.
   - **Settings:** Category management (create, rename, reorder, preset + custom color picker, archive, safe delete), label management, Light/Dark/System theme, calendar preferences, honest Google Calendar sync status, and JSON export.
@@ -32,21 +32,21 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Next Steps
 
-1. Finish day-to-day V1 refinements as real usage reveals friction (e.g., cross-pane task-to-calendar drag, macOS menu bar timer hook).
-2. Wire CloudKit/`CKSyncEngine` sync and prepare an Xcode project wrapper for iOS companion and WidgetKit targets sharing `HarborCore` (Phase 2).
-3. Wire Google Calendar OAuth 2.0 + Keychain token storage when credentials are supplied.
+1. Wire CloudKit/`CKSyncEngine` sync and prepare an Xcode project wrapper for iOS companion and WidgetKit targets sharing `HarborCore` (Phase 2).
+2. Wire Google Calendar OAuth 2.0 + Keychain token storage when credentials are supplied.
+3. Add cross-pane task-to-calendar drag and global system-wide hotkey support as V1 usage grows.
 4. Keep future phases strictly gated behind the roadmap in `PROJECT_CONTEXT.md`.
 
 ## Recent Changes
 
-- Documented expanded single-user personal OS vision, sync evaluation, cross-module relationships, and Phases 2–5 roadmap in `PROJECT_CONTEXT.md` and `AGENTS.md`.
-- Added schema migration `v2` (`updated_at` on `categories` and `labels`, plus `sync_tombstones` table) and tombstone cleanup on undo.
-- Added right-click context menus for tasks (Today & Tasks) and calendar events, plus a Reset-to-rounded-elapsed control in `TimeBlockEditorSheet`.
-- Expanded tests to cover `v1 -> v2` migration, tombstones, undo tombstone clearing, month-end recurrence, DST transitions, and multi-day all-day event expansion.
+- Added `ScheduleTaskSheet` for intentional date/time/duration scheduling and linked-event icons on task rows.
+- Added macOS `MenuBarExtra` live timer and quick-start popover (`MenuBarPopoverView`) showing active block, quick-start categories, `Up Next`, and top today tasks.
+- Added minimal auto-dismissing undo toast in `ContentView` driven by `HarborStore.latestUndoAction`.
+- Added unit test for linked-task completion and undo toast lifecycle, plus Light/Dark snapshots for `MenuBarPopoverView`.
 
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
-- `swift test` passed 28/28 tests across 7 suites in 0.010s.
-- All 14 Light/Dark PNG snapshots re-rendered cleanly via `HarborSnapshot`.
+- `swift test` passed 29/29 tests across 7 suites.
+- All 16 Light/Dark PNG snapshots inspected via `HarborSnapshot`.
 - Updated `build/Harbor.app` with latest compiled binary.

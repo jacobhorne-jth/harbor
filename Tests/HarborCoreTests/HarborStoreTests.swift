@@ -100,6 +100,24 @@ struct HarborStoreTests {
         #expect(store.events.count == 1)
         #expect(try repo.fetchTombstones().isEmpty)
     }
+
+    @Test func completingLinkedTaskUpdatesSingleRecordAndExposesUndo() throws {
+        let repo = try HarborRepository.openInMemory()
+        let store = HarborStore(repository: repo)
+        let task = store.createTask(title: "Prepare demo")!
+        let event = store.scheduleTaskOnCalendar(taskID: task.id, startAt: date(2026, 12, 20, hour: 15), durationMinutes: 45)!
+
+        #expect(event.linkedTaskID == task.id)
+        store.toggleTaskCompletion(id: task.id, now: date(2026, 12, 20, hour: 16), calendar: calendar)
+
+        #expect(store.tasks.count == 1)
+        #expect(store.tasksByID[event.linkedTaskID!]?.isCompleted == true)
+        #expect(store.latestUndoAction != nil)
+
+        store.undo()
+        #expect(store.tasksByID[event.linkedTaskID!]?.isCompleted == false)
+        #expect(store.latestUndoAction == nil)
+    }
 }
 
 private struct AnyCodableMarker: Decodable {

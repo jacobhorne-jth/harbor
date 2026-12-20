@@ -1,7 +1,8 @@
 import Foundation
 import Observation
 
-public struct UndoAction: Sendable {
+public struct UndoAction: Sendable, Identifiable {
+    public let id = UUID()
     public let label: String
     fileprivate let kind: Kind
 
@@ -590,6 +591,8 @@ public final class HarborStore {
     public var canUndo: Bool { !undoStack.isEmpty }
 
     public var nextUndoLabel: String? { undoStack.last?.label }
+
+    public var latestUndoAction: UndoAction? { undoStack.last }
 
     public func undo() {
         guard let action = undoStack.popLast() else { return }

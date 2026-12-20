@@ -35,13 +35,13 @@ Sources/
   HarborUI/           Native SwiftUI views, design tokens, navigation shell, editors
     Theme/            HarborTheme (spacing, typography, semantic surfaces, category color helpers)
     Navigation/       ContentView (collapsible sidebar shell), SidebarView
-    Components/       CategoryBadge, QuickAddSheet, ActiveTimeBlockBar, RecurrencePicker
+    Components/       CategoryBadge, QuickAddSheet, ActiveTimeBlockBar, RecurrencePicker, MenuBarPopoverView
     Today/            TodayView
-    Tasks/            TasksView, TaskRowView, TaskEditorView
+    Tasks/            TasksView, TaskRowView, TaskEditorView, ScheduleTaskSheet
     Calendar/         CalendarView, TimeGridView, MonthGridView, AgendaListView, EventEditorSheet
     TimeBlocks/       TimeBlocksView, StartTimeBlockSheet, TimeBlockEditorSheet
     Settings/         SettingsView
-  HarborApp/          Thin macOS executable entry point, app menu commands, keyboard shortcuts
+  HarborApp/          Thin macOS executable entry point, menu commands, MenuBarExtra timer, keyboard shortcuts
   HarborSnapshot/     Offscreen NSHostingView PNG renderer for Light/Dark visual inspection
 Tests/
   HarborCoreTests/    Swift Testing suite covering core logic, persistence, and store workflows

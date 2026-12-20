@@ -262,6 +262,21 @@ private func mainAsync() throws {
             print("Wrote \(url.path)")
         }
     }
+
+    // Menu bar popover snapshot
+    for (schemeLabel, nsAppearance, swiftScheme) in [("light", NSAppearance.Name.aqua, ColorScheme.light), ("dark", NSAppearance.Name.darkAqua, ColorScheme.dark)] {
+        let popover = MenuBarPopoverView(
+            store: store,
+            onOpenMainWindow: {},
+            onQuickAdd: {},
+            onQuit: {}
+        )
+        .background(swiftScheme == .dark ? Color(red: 0.14, green: 0.14, blue: 0.15) : Color.white)
+        .environment(\.colorScheme, swiftScheme)
+        let url = outputDir.appendingPathComponent("menubar-\(schemeLabel).png")
+        try renderPNG(view: popover, size: CGSize(width: 280, height: 320), appearance: nsAppearance, outputURL: url)
+        print("Wrote \(url.path)")
+    }
 }
 
 try MainActor.assumeIsolated {

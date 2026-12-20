@@ -13,6 +13,8 @@ public struct ContentView: View {
     @State private var showingQuickAdd = false
     @State private var quickAddMode: QuickAddMode = .task
     @State private var editingTimeBlock: TimeBlock? = nil
+    @State private var visibleUndoToast: UndoAction? = nil
+    @State private var toastDismissTask: Task<Void, Never>? = nil
     private let nowReference: Date?
 
     public init(store: HarborStore, initialSection: HarborSection = .today, nowReference: Date? = nil) {
@@ -63,6 +65,33 @@ public struct ContentView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             .background(windowBackground)
+            .overlay(alignment: .bottomTrailing) {
+                if let toast = visibleUndoToast, store.canUndo {
+                    HStack(spacing: 10) {
+                        Text(toast.label)
+                            .font(.caption)
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
+                        Button("Undo") {
+                            store.undo()
+                            visibleUndoToast = nil
+                            toastDismissTask?.cancel()
+                        }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(Color.accentColor)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
+                    .background(windowBackground, in: RoundedRectangle(cornerRadius: 6))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 6)
+                            .strokeBorder(HarborTheme.hairline, lineWidth: 1)
+                    )
+                    .padding(16)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+            }
         }
         .toolbar {
             ToolbarItem(placement: .navigation) {
@@ -95,6 +124,25 @@ public struct ContentView: View {
         .onReceive(NotificationCenter.default.publisher(for: .harborToggleSidebar)) { _ in
             withAnimation(.easeInOut(duration: 0.16)) {
                 store.updateSettings { $0.sidebarCollapsed.toggle() }
+            }
+        }
+        .onChange(of: store.latestUndoAction?.id) { _, _ in
+            guard let latest = store.latestUndoAction else {
+                visibleUndoToast = nil
+                return
+            }
+            toastDismissTask?.cancel()
+            withAnimation(.easeInOut(duration: 0.16)) {
+                visibleUndoToast = latest
+            }
+            toastDismissTask = Task { @MainActor in
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.16)) {
+                    if visibleUndoToast?.id == latest.id {
+                        visibleUndoToast = nil
+                    }
+                }
             }
         }
         .alert("Error", isPresented: Binding(
