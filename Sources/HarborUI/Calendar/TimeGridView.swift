@@ -93,12 +93,20 @@ public struct TimeGridView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, 8)
                             .padding(.bottom, 6)
-                            .overlay(alignment: .bottomLeading) {
+                        }
+                    }
+                    .overlay {
+                        GeometryReader { hdrGeo in
+                            let colWidth = hdrGeo.size.width / CGFloat(max(1, days.count))
+                            let tickH: CGFloat = hasAllDayOrTaskRow ? 18 : 16
+                            ForEach(0..<days.count, id: \.self) { idx in
                                 Rectangle()
                                     .fill(gridLine)
-                                    .frame(width: 1, height: hasAllDayOrTaskRow ? 18 : 16)
+                                    .frame(width: 1, height: tickH)
+                                    .offset(x: CGFloat(idx) * colWidth, y: hdrGeo.size.height - tickH)
                             }
                         }
+                        .allowsHitTesting(false)
                     }
 
                     if scrollbarInset > 0.5 {
@@ -221,33 +229,17 @@ public struct TimeGridView: View {
                                         .frame(width: gutterWidth - tickWidth - 6, height: 14, alignment: .trailing)
                                         .position(
                                             x: (gutterWidth - tickWidth - 6) / 2,
-                                            y: CGFloat(hour) * hourHeight
-                                        )
-
-                                    Rectangle()
-                                        .fill(gridLine)
-                                        .frame(width: tickWidth, height: 1)
-                                        .position(
-                                            x: gutterWidth - tickWidth / 2,
-                                            y: CGFloat(hour) * hourHeight
+                                            y: CGFloat(hour) * hourHeight + 0.5
                                         )
                                 }
                             }
                             .frame(width: gutterWidth, height: hourHeight * 24)
-                            .background(panelBg)
 
                             // Day columns (exact equal width via GeometryReader, reported to header)
                             GeometryReader { geo in
                                 let colWidth = geo.size.width / CGFloat(max(1, days.count))
                                 ZStack(alignment: .topLeading) {
-                                    panelBg
-
-                                    ForEach(0..<24, id: \.self) { hour in
-                                        Rectangle()
-                                            .fill(gridLine)
-                                            .frame(width: geo.size.width, height: 1)
-                                            .offset(y: CGFloat(hour) * hourHeight)
-                                    }
+                                    Color.clear
 
                                     ForEach(Array(days.enumerated()), id: \.offset) { idx, day in
                                         ZStack(alignment: .topLeading) {
@@ -333,6 +325,19 @@ public struct TimeGridView: View {
                                 .preference(key: CalendarScrollColumnsWidthKey.self, value: geo.size.width)
                             }
                             .frame(height: hourHeight * 24)
+                        }
+                        .background(alignment: .topLeading) {
+                            GeometryReader { rowGeo in
+                                let tickStart = gutterWidth - tickWidth
+                                ForEach(0..<24, id: \.self) { hour in
+                                    let startX = hour == 0 ? gutterWidth : tickStart
+                                    Rectangle()
+                                        .fill(gridLine)
+                                        .frame(width: max(0, rowGeo.size.width - startX), height: 1)
+                                        .offset(x: startX, y: CGFloat(hour) * hourHeight)
+                                }
+                            }
+                            .allowsHitTesting(false)
                         }
                         .padding(.top, gridTopPadding)
                         .padding(.bottom, 12)
