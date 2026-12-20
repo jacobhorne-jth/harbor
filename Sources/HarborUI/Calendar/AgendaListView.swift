@@ -47,7 +47,7 @@ public struct AgendaListView: View {
                             VStack(alignment: .leading, spacing: 0) {
                                 ForEach(Array((grouped[day] ?? []).enumerated()), id: \.element.id) { idx, occ in
                                     let event = occ.event
-                                    let color = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
+                                    let color = HarborTheme.eventCategoryColor(for: event.categoryID, in: store.categoriesByID)
                                     let isPast = !event.isAllDay && occ.endAt < nowReference
                                     let isCurrent = !event.isAllDay && occ.startAt <= nowReference && occ.endAt > nowReference
                                     let linkedTask = event.linkedTaskID.flatMap { store.tasksByID[$0] }

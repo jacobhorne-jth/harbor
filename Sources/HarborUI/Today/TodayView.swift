@@ -178,7 +178,7 @@ public struct TodayView: View {
 
     private func upNextStrip(_ upNext: UpNextInfo) -> some View {
         let event = upNext.occurrence.event
-        let color = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
+        let color = HarborTheme.eventCategoryColor(for: event.categoryID, in: store.categoriesByID)
 
         return HarborStripPanel(accentColor: color) {
             HStack(spacing: 12) {
@@ -448,7 +448,7 @@ public struct TodayView: View {
     private func agendaRow(_ item: AgendaItem) -> some View {
         let occ = item.occurrence
         let event = occ.event
-        let color = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
+        let color = HarborTheme.eventCategoryColor(for: event.categoryID, in: store.categoriesByID)
         let isPast = item.state == .past
         let isCurrent = item.state == .current && !event.isAllDay
 

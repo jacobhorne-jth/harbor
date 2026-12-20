@@ -78,18 +78,24 @@ public struct MonthGridView: View {
                             }
 
                             ForEach(dayEvents.prefix(3)) { occ in
-                                let color = HarborTheme.categoryColor(for: occ.event.categoryID, in: store.categoriesByID)
+                                let fill = HarborTheme.eventFillColor(
+                                    for: occ.event.categoryID,
+                                    in: store.categoriesByID,
+                                    colorScheme: colorScheme,
+                                    isPast: occ.endAt <= nowReference
+                                )
+                                let ink = HarborTheme.contrastingInk(on: fill)
                                 Button {
                                     onSelectEvent(occ.event)
                                 } label: {
                                     Text(occ.event.title)
                                         .font(.system(size: 10.5, weight: .semibold))
-                                        .foregroundStyle(.white)
+                                        .foregroundStyle(ink)
                                         .lineLimit(1)
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 2)
+                                        .padding(.horizontal, 6)
+                                        .padding(.vertical, 2.5)
                                         .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(colorScheme == .dark ? color.opacity(0.86) : color, in: RoundedRectangle(cornerRadius: 3))
+                                        .background(fill, in: RoundedRectangle(cornerRadius: 4))
                                 }
                                 .buttonStyle(.plain)
                             }

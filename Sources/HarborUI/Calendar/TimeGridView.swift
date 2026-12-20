@@ -23,12 +23,19 @@ public struct TimeGridView: View {
     @State private var dragCreateDayIndex: Int? = nil
     @State private var dragCreateStartMinute: Int = 0
     @State private var dragCreateCurrentMinute: Int = 0
+    @State private var lastCreateSnapMinute: Int? = nil
+
+    @State private var hoveredEventID: UUID? = nil
+    @State private var selectedEventID: UUID? = nil
+    @State private var hoveredResizeEventID: UUID? = nil
 
     @State private var movingEventID: UUID? = nil
     @State private var moveOffset: CGSize = .zero
+    @State private var lastDragSnapKey: String? = nil
 
     @State private var resizingEventID: UUID? = nil
     @State private var resizeDeltaY: CGFloat = 0
+    @State private var lastResizeSnapMinute: Int? = nil
 
     @State private var expandedAllDay: Bool = false
     @State private var measuredHeaderWidth: CGFloat = 0
@@ -256,6 +263,12 @@ public struct TimeGridView: View {
                                                         .onChanged { value in
                                                             let startMin = snappedMinutes(y: value.startLocation.y)
                                                             let curMin = snappedMinutes(y: value.location.y)
+                                                            if dragCreateDayIndex != idx || lastCreateSnapMinute != curMin {
+                                                                if lastCreateSnapMinute != nil {
+                                                                    HarborTheme.performSnapHaptic()
+                                                                }
+                                                                lastCreateSnapMinute = curMin
+                                                            }
                                                             dragCreateDayIndex = idx
                                                             dragCreateStartMinute = startMin
                                                             dragCreateCurrentMinute = curMin
@@ -268,26 +281,79 @@ public struct TimeGridView: View {
                                                             let endM = maxM - minM < 15 ? min(24 * 60, minM + 60) : maxM
                                                             if let s = cal.date(byAdding: .minute, value: minM, to: cal.startOfDay(for: day)),
                                                                let e = cal.date(byAdding: .minute, value: endM, to: cal.startOfDay(for: day)) {
+                                                                selectedEventID = nil
                                                                 onCreateSlot(s, e, idx)
                                                             }
-                                                            dragCreateDayIndex = nil
+                                                            withAnimation(.easeOut(duration: 0.14)) {
+                                                                dragCreateDayIndex = nil
+                                                                lastCreateSnapMinute = nil
+                                                            }
                                                         }
                                                 )
 
-                                            // Active drag-to-select preview
+                                            // Active drag-to-select draft event (styled like a real calendar event)
                                             if dragCreateDayIndex == idx {
                                                 let topMin = min(dragCreateStartMinute, dragCreateCurrentMinute)
                                                 let bottomMin = max(topMin + 15, max(dragCreateStartMinute, dragCreateCurrentMinute))
-                                                let previewColor = eventTileColor(store.activeCategories.first.map { Color(harborHex: $0.colorHex) } ?? gcalAccent)
-                                                RoundedRectangle(cornerRadius: 4)
-                                                    .fill(previewColor)
-                                                    .overlay(
-                                                        RoundedRectangle(cornerRadius: 4)
-                                                            .strokeBorder(panelBg, lineWidth: 1)
-                                                    )
-                                                    .frame(width: max(12, colWidth - 6), height: CGFloat(bottomMin - topMin) / 60.0 * hourHeight)
-                                                    .offset(x: 2, y: CGFloat(topMin) / 60.0 * hourHeight)
-                                                    .zIndex(5)
+                                                let draftCategoryID = store.activeCategories.first?.id
+                                                let draftFill = HarborTheme.eventFillColor(for: draftCategoryID, in: store.categoriesByID, colorScheme: colorScheme)
+                                                let draftInk = HarborTheme.contrastingInk(on: draftFill)
+                                                let startD = cal.date(byAdding: .minute, value: topMin, to: cal.startOfDay(for: day)) ?? day
+                                                let endD = cal.date(byAdding: .minute, value: bottomMin, to: cal.startOfDay(for: day)) ?? day
+                                                let draftHeight = max(24, CGFloat(bottomMin - topMin) / 60.0 * hourHeight - 2)
+
+                                                VStack(alignment: .leading, spacing: 1.5) {
+                                                    Text("(No title)")
+                                                        .font(.system(size: 11.5, weight: .semibold))
+                                                        .foregroundStyle(draftInk)
+                                                        .lineLimit(1)
+                                                    if draftHeight >= 32 {
+                                                        Text(compactTimeRange(start: startD, end: endD))
+                                                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                                                            .foregroundStyle(draftInk.opacity(0.88))
+                                                            .lineLimit(1)
+                                                    }
+                                                    Spacer(minLength: 0)
+                                                }
+                                                .padding(.horizontal, 6)
+                                                .padding(.vertical, 4)
+                                                .frame(width: max(20, colWidth - 4), height: draftHeight, alignment: .topLeading)
+                                                .background(draftFill, in: RoundedRectangle(cornerRadius: 5))
+                                                .overlay(
+                                                    RoundedRectangle(cornerRadius: 5)
+                                                        .strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5)
+                                                )
+                                                .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.36 : 0.16), radius: 8, y: 3)
+                                                .offset(x: 2, y: CGFloat(topMin) / 60.0 * hourHeight + 1)
+                                                .zIndex(14)
+                                            }
+
+                                            // Snapped target ghost when dragging an existing event across slots
+                                            if let movingID = movingEventID,
+                                               let movingEvent = occurrences.first(where: { $0.event.id == movingID })?.event,
+                                               !movingEvent.isAllDay {
+                                                let dayShift = days.count > 1 ? Int((moveOffset.width / max(1, colWidth)).rounded()) : 0
+                                                let minuteShift = Int(((Double(moveOffset.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                                                if let shiftedStart = cal.date(byAdding: .day, value: dayShift, to: movingEvent.startAt),
+                                                   let snappedStart = cal.date(byAdding: .minute, value: minuteShift, to: shiftedStart),
+                                                   cal.isDate(snappedStart, inSameDayAs: day) {
+                                                    let duration = max(900, movingEvent.endAt.timeIntervalSince(movingEvent.startAt))
+                                                    let dayStart = cal.startOfDay(for: day)
+                                                    let startFrac = max(0, snappedStart.timeIntervalSince(dayStart) / 3600.0)
+                                                    let ghostHeight = max(22, CGFloat(duration / 3600.0) * hourHeight - 2)
+                                                    let ghostColor = HarborTheme.eventCategoryColor(for: movingEvent.categoryID, in: store.categoriesByID)
+
+                                                    RoundedRectangle(cornerRadius: 5)
+                                                        .fill(ghostColor.opacity(colorScheme == .dark ? 0.16 : 0.12))
+                                                        .overlay(
+                                                            RoundedRectangle(cornerRadius: 5)
+                                                                .strokeBorder(ghostColor.opacity(0.75), style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+                                                        )
+                                                        .frame(width: max(20, colWidth - 4), height: ghostHeight)
+                                                        .offset(x: 2, y: CGFloat(startFrac) * hourHeight + 1)
+                                                        .zIndex(10)
+                                                        .allowsHitTesting(false)
+                                                }
                                             }
 
                                             // Committed event blocks
@@ -383,7 +449,9 @@ public struct TimeGridView: View {
                     Color.black.opacity(0.001)
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            pendingCreation = nil
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                pendingCreation = nil
+                            }
                         }
 
                     QuickEventPopover(
@@ -391,20 +459,27 @@ public struct TimeGridView: View {
                         pending: safeBinding,
                         onSave: onSavePending,
                         onMoreOptions: onMoreOptionsPending,
-                        onCancel: { pendingCreation = nil }
+                        onCancel: {
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                pendingCreation = nil
+                            }
+                        }
                     )
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     .position(
                         x: xAnchor,
                         y: min(max(240, overlayGeo.size.height * 0.46), max(240, overlayGeo.size.height - 230))
                     )
                 }
+                .transition(.opacity)
                 .zIndex(20)
             }
         }
+        .animation(.easeOut(duration: 0.15), value: pendingCreation != nil)
         .background(panelBg)
     }
 
-    // MARK: - Event Tiles (Dark ink on soft-saturated Google Calendar fills + cascade + location)
+    // MARK: - Event Tiles (Vibrant solid category fills, auto-contrasting ink, tactile direct manipulation)
 
     private func eventBlock(
         _ item: PositionedEventOccurrence,
@@ -412,32 +487,70 @@ public struct TimeGridView: View {
         colWidth: CGFloat,
         panelBg: Color
     ) -> some View {
+        let cal = Calendar.current
         let event = item.occurrence.event
-        let baseColor = HarborTheme.categoryColor(for: event.categoryID, in: store.categoriesByID)
-        let fill = eventTileColor(baseColor, isPast: item.occurrence.endAt <= nowReference)
-        let inkColor = Color(red: 0.08, green: 0.08, blue: 0.10)
+        let isPast = item.occurrence.endAt <= nowReference
+        let isMoving = movingEventID == event.id
+        let isResizing = resizingEventID == event.id
+        let isHovered = hoveredEventID == event.id
+        let isSelected = selectedEventID == event.id
+        let isResizeHovered = hoveredResizeEventID == event.id
+
+        let baseFill = HarborTheme.eventFillColor(
+            for: event.categoryID,
+            in: store.categoriesByID,
+            colorScheme: colorScheme,
+            isPast: isPast && !isMoving && !isResizing
+        )
+        let inkColor = HarborTheme.contrastingInk(on: baseFill)
 
         let usableWidth = colWidth - 4
         let cascade = cascadingFrame(column: item.column, columnCount: item.columnCount, usableWidth: usableWidth)
         let baseY = CGFloat(item.startHour) * hourHeight + 1
-        let baseHeight = max(20, CGFloat(item.endHour - item.startHour) * hourHeight - 2)
+        let baseHeight = max(22, CGFloat(item.endHour - item.startHour) * hourHeight - 2)
 
-        let isMoving = movingEventID == event.id
-        let isResizing = resizingEventID == event.id
-        let displayedHeight = max(20, baseHeight + (isResizing ? resizeDeltaY : 0))
+        // Compute snapped live display range during drag/resize for instant visual feedback
+        let snappedResizeMinutes = isResizing
+            ? Int(((Double(resizeDeltaY) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+            : 0
+        let displayedHeight = isResizing
+            ? max(22, baseHeight + resizeDeltaY)
+            : baseHeight
+
+        let displayedStart: Date
+        let displayedEnd: Date
+        if isMoving {
+            let dayShift = days.count > 1 ? Int((moveOffset.width / max(1, colWidth)).rounded()) : 0
+            let minuteShift = Int(((Double(moveOffset.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+            let duration = max(900, item.occurrence.endAt.timeIntervalSince(item.occurrence.startAt))
+            let shifted = cal.date(byAdding: .day, value: dayShift, to: item.occurrence.startAt) ?? item.occurrence.startAt
+            displayedStart = cal.date(byAdding: .minute, value: minuteShift, to: shifted) ?? item.occurrence.startAt
+            displayedEnd = displayedStart.addingTimeInterval(duration)
+        } else if isResizing {
+            displayedStart = item.occurrence.startAt
+            displayedEnd = max(displayedStart.addingTimeInterval(900), item.occurrence.endAt.addingTimeInterval(TimeInterval(snappedResizeMinutes * 60)))
+        } else {
+            displayedStart = item.occurrence.startAt
+            displayedEnd = item.occurrence.endAt
+        }
+
         let linkedTask = event.linkedTaskID.flatMap { store.tasksByID[$0] }
         let trimmedLocation = event.location.trimmingCharacters(in: .whitespacesAndNewlines)
+        let borderColor: Color = (isMoving || isResizing)
+            ? Color.white.opacity(0.92)
+            : (isSelected ? inkColor.opacity(0.85) : (isHovered ? Color.white.opacity(0.55) : panelBg))
+        let borderWidth: CGFloat = (isMoving || isResizing || isSelected) ? 1.5 : 1
 
         return ZStack(alignment: .bottom) {
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 3) {
+            VStack(alignment: .leading, spacing: 1.5) {
+                HStack(spacing: 4) {
                     if let linkedTask {
                         Button {
                             store.toggleTaskCompletion(id: linkedTask.id)
                         } label: {
                             Image(systemName: linkedTask.isCompleted ? "checkmark.circle.fill" : "circle")
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(inkColor.opacity(0.85))
+                                .font(.system(size: 10, weight: .semibold))
+                                .foregroundStyle(inkColor.opacity(0.92))
                         }
                         .buttonStyle(.plain)
                     }
@@ -450,31 +563,51 @@ public struct TimeGridView: View {
                 }
 
                 if displayedHeight >= 32 {
-                    Text(compactTimeRange(start: item.occurrence.startAt, end: item.occurrence.endAt))
+                    Text(compactTimeRange(start: displayedStart, end: displayedEnd))
                         .font(.system(size: 10, weight: .medium).monospacedDigit())
-                        .foregroundStyle(inkColor.opacity(0.82))
+                        .foregroundStyle(inkColor.opacity(0.88))
                         .lineLimit(1)
                 }
 
                 if displayedHeight >= 48 && !trimmedLocation.isEmpty {
                     Text(trimmedLocation)
                         .font(.system(size: 10, weight: .regular))
-                        .foregroundStyle(inkColor.opacity(0.75))
+                        .foregroundStyle(inkColor.opacity(0.82))
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 5)
-            .padding(.vertical, 3)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 4)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .background(fill, in: RoundedRectangle(cornerRadius: 4))
+            .background(
+                RoundedRectangle(cornerRadius: 5)
+                    .fill(baseFill)
+                    .brightness(isHovered && !isMoving && !isResizing ? (colorScheme == .dark ? 0.06 : -0.04) : 0)
+            )
             .overlay(
-                RoundedRectangle(cornerRadius: 4)
-                    .strokeBorder(isMoving || isResizing ? Color.white : panelBg, lineWidth: 1)
+                RoundedRectangle(cornerRadius: 5)
+                    .strokeBorder(borderColor, lineWidth: borderWidth)
+            )
+            .shadow(
+                color: Color.black.opacity(
+                    isMoving || isResizing ? (colorScheme == .dark ? 0.42 : 0.22)
+                        : (isSelected ? 0.16 : (isHovered ? 0.12 : 0.0))
+                ),
+                radius: isMoving || isResizing ? 10 : (isSelected ? 5 : 3),
+                y: isMoving || isResizing ? 4 : 1.5
             )
             .contentShape(Rectangle())
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.12)) {
+                    hoveredEventID = hovering ? event.id : (hoveredEventID == event.id ? nil : hoveredEventID)
+                }
+            }
             .onTapGesture {
+                withAnimation(.easeOut(duration: 0.14)) {
+                    selectedEventID = event.id
+                }
                 onSelectEvent(event)
             }
             .contextMenu {
@@ -499,41 +632,91 @@ public struct TimeGridView: View {
                 }
             }
             .gesture(
-                DragGesture(minimumDistance: 6)
+                DragGesture(minimumDistance: 4)
                     .onChanged { value in
-                        movingEventID = event.id
+                        if movingEventID != event.id {
+                            movingEventID = event.id
+                            selectedEventID = event.id
+                        }
                         moveOffset = value.translation
+                        let dayShift = days.count > 1 ? Int((value.translation.width / max(1, colWidth)).rounded()) : 0
+                        let minuteShift = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                        let snapKey = "\(dayShift):\(minuteShift)"
+                        if lastDragSnapKey != snapKey {
+                            if lastDragSnapKey != nil {
+                                HarborTheme.performSnapHaptic()
+                            }
+                            lastDragSnapKey = snapKey
+                        }
                     }
                     .onEnded { value in
-                        rescheduleEvent(event, byTranslation: value.translation, colWidth: colWidth)
-                        movingEventID = nil
-                        moveOffset = .zero
+                        withAnimation(.spring(duration: 0.18, bounce: 0.12)) {
+                            rescheduleEvent(event, byTranslation: value.translation, colWidth: colWidth)
+                            movingEventID = nil
+                            moveOffset = .zero
+                            lastDragSnapKey = nil
+                        }
                     }
             )
 
-            Rectangle()
-                .fill(Color.clear)
-                .frame(height: 6)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 2)
-                        .onChanged { value in
+            // Responsive bottom resize handle with subtle grip pill on hover/drag
+            ZStack {
+                Color.clear
+                Capsule()
+                    .fill(inkColor.opacity(isResizing ? 0.85 : 0.6))
+                    .frame(width: 24, height: 2.5)
+                    .opacity(isHovered || isResizeHovered || isResizing ? 1 : 0)
+                    .padding(.bottom, 2.5)
+            }
+            .frame(height: 8)
+            .contentShape(Rectangle())
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.1)) {
+                    hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
+                }
+                #if os(macOS)
+                if hovering {
+                    NSCursor.resizeUpDown.set()
+                } else {
+                    NSCursor.arrow.set()
+                }
+                #endif
+            }
+            .gesture(
+                DragGesture(minimumDistance: 2)
+                    .onChanged { value in
+                        if resizingEventID != event.id {
                             resizingEventID = event.id
-                            resizeDeltaY = value.translation.height
+                            selectedEventID = event.id
                         }
-                        .onEnded { value in
+                        resizeDeltaY = value.translation.height
+                        let deltaMinutes = Int(((Double(value.translation.height) / Double(hourHeight)) * 60.0 / 15.0).rounded()) * 15
+                        if lastResizeSnapMinute != deltaMinutes {
+                            if lastResizeSnapMinute != nil {
+                                HarborTheme.performSnapHaptic()
+                            }
+                            lastResizeSnapMinute = deltaMinutes
+                        }
+                    }
+                    .onEnded { value in
+                        withAnimation(.spring(duration: 0.18, bounce: 0.1)) {
                             resizeEvent(event, deltaY: value.translation.height)
                             resizingEventID = nil
                             resizeDeltaY = 0
+                            lastResizeSnapMinute = nil
                         }
-                )
+                    }
+            )
         }
+        .scaleEffect(isMoving ? 1.015 : 1.0)
         .frame(width: max(30, cascade.width), height: displayedHeight)
         .offset(
             x: 2 + cascade.x + (isMoving ? moveOffset.width : 0),
             y: baseY + (isMoving ? moveOffset.height : 0)
         )
-        .zIndex(isMoving || isResizing ? 12 : Double(2 + item.column))
+        .zIndex(isMoving || isResizing ? 16 : (isSelected ? 11 : (isHovered ? 10 : Double(2 + item.column))))
+        .animation(.easeOut(duration: 0.12), value: isHovered)
+        .animation(.easeOut(duration: 0.12), value: isMoving)
     }
 
     private func previewTile(
@@ -546,34 +729,34 @@ public struct TimeGridView: View {
         let dayStart = calendar.startOfDay(for: day)
         let startHours = max(0, pending.startAt.timeIntervalSince(dayStart) / 3600.0)
         let endHours = min(24, max(startHours + 0.5, pending.endAt.timeIntervalSince(dayStart) / 3600.0))
-        let baseColor = HarborTheme.categoryColor(for: pending.categoryID, in: store.categoriesByID)
-        let fill = eventTileColor(baseColor, isPast: false)
-        let inkColor = Color(red: 0.08, green: 0.08, blue: 0.10)
+        let fill = HarborTheme.eventFillColor(for: pending.categoryID, in: store.categoriesByID, colorScheme: colorScheme)
+        let inkColor = HarborTheme.contrastingInk(on: fill)
         let titleText = pending.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "(No title)" : pending.title
 
-        return VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 1.5) {
             Text(titleText)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(inkColor)
                 .lineLimit(1)
             if pending.kind == .event {
                 Text(compactTimeRange(start: pending.startAt, end: pending.endAt))
-                    .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                    .foregroundStyle(inkColor.opacity(0.8))
+                    .font(.system(size: 10, weight: .medium).monospacedDigit())
+                    .foregroundStyle(inkColor.opacity(0.88))
                     .lineLimit(1)
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 6)
-        .padding(.vertical, 5)
-        .frame(width: max(30, colWidth - 6), height: max(26, CGFloat(endHours - startHours) * hourHeight - 2), alignment: .topLeading)
-        .background(fill, in: RoundedRectangle(cornerRadius: 4))
+        .padding(.vertical, 4)
+        .frame(width: max(30, colWidth - 4), height: max(26, CGFloat(endHours - startHours) * hourHeight - 2), alignment: .topLeading)
+        .background(fill, in: RoundedRectangle(cornerRadius: 5))
         .overlay(
-            RoundedRectangle(cornerRadius: 4)
-                .strokeBorder(panelBg, lineWidth: 1)
+            RoundedRectangle(cornerRadius: 5)
+                .strokeBorder(Color.white.opacity(0.88), lineWidth: 1.5)
         )
-        .shadow(color: Color.black.opacity(0.28), radius: 8, y: 3)
+        .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.38 : 0.18), radius: 10, y: 4)
         .offset(x: 2, y: CGFloat(startHours) * hourHeight + 1)
+        .transition(.opacity.combined(with: .scale(scale: 0.96)))
         .zIndex(15)
     }
 
@@ -586,23 +769,22 @@ public struct TimeGridView: View {
             let width = usableWidth - step
             return (CGFloat(column) * step, width)
         }
-        let step = (usableWidth * 0.60) / CGFloat(columnCount - 1)
-        let width = usableWidth - step * CGFloat(columnCount - 1)
-        return (CGFloat(column) * step, max(usableWidth * 0.42, width))
+        let width = max(usableWidth * 0.46, usableWidth / CGFloat(columnCount) + 6)
+        let step = (usableWidth - width) / CGFloat(max(1, columnCount - 1))
+        return (CGFloat(column) * step, width)
     }
 
     private func allDayPill(_ occ: CalendarEventOccurrence) -> some View {
-        let baseColor = HarborTheme.categoryColor(for: occ.event.categoryID, in: store.categoriesByID)
-        let fill = eventTileColor(baseColor, isPast: false)
-        let inkColor = Color(red: 0.08, green: 0.08, blue: 0.10)
+        let fill = HarborTheme.eventFillColor(for: occ.event.categoryID, in: store.categoriesByID, colorScheme: colorScheme)
+        let inkColor = HarborTheme.contrastingInk(on: fill)
         return Button {
             onSelectEvent(occ.event)
         } label: {
             Text(occ.event.title)
                 .font(.system(size: 11, weight: .semibold))
                 .lineLimit(1)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 2)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2.5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(fill, in: RoundedRectangle(cornerRadius: 4))
                 .foregroundStyle(inkColor)
@@ -630,13 +812,6 @@ public struct TimeGridView: View {
             .background(HarborTheme.controlSurface(colorScheme), in: RoundedRectangle(cornerRadius: 4))
         }
         .buttonStyle(.plain)
-    }
-
-    private func eventTileColor(_ base: Color, isPast: Bool = false) -> Color {
-        let mixAmount: CGFloat = colorScheme == .dark ? (isPast ? 0.14 : 0.24) : (isPast ? 0.42 : 0.28)
-        let nsBase = NSColor(base).usingColorSpace(.sRGB) ?? .systemBlue
-        let blended = nsBase.blended(withFraction: mixAmount, of: .white) ?? nsBase
-        return Color(nsColor: isPast ? blended.withAlphaComponent(0.78) : blended)
     }
 
     private func compactTimeRange(start: Date, end: Date) -> String {

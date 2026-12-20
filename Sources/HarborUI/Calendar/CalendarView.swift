@@ -231,7 +231,14 @@ public struct CalendarView: View {
 
             HarborSegmentedControl(
                 options: CalendarViewMode.allCases,
-                selection: $mode,
+                selection: Binding(
+                    get: { mode },
+                    set: { next in
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            mode = next
+                        }
+                    }
+                ),
                 title: { $0.displayName }
             )
             .onChange(of: mode) { _, newMode in

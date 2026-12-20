@@ -16,10 +16,12 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
         return cal.date(bySettingHour: hour, minute: minute, second: 0, of: day) ?? day
     }
 
-    let research = store.createCategory(name: "Research", colorHex: "#8B5CF6")!
-    let work = store.createCategory(name: "Work", colorHex: "#3B82F6")!
-    let health = store.createCategory(name: "Health", colorHex: "#22C55E")!
-    let personal = store.createCategory(name: "Personal", colorHex: "#F59E0B")!
+    let research = store.createCategory(name: "Research", colorHex: "#7C3AED")!
+    let work = store.createCategory(name: "Work", colorHex: "#2563EB")!
+    let health = store.createCategory(name: "Health", colorHex: "#059669")!
+    let personal = store.createCategory(name: "Personal", colorHex: "#D97706")!
+    let social = store.createCategory(name: "Social", colorHex: "#E11D48")!
+    let learning = store.createCategory(name: "Learning", colorHex: "#0D9488")!
 
     let deepFocus = store.createLabel(name: "Deep Focus", colorHex: "#6366F1")!
     let quick = store.createLabel(name: "Quick", colorHex: "#14B8A6")!
@@ -145,6 +147,98 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
         endAt: at(0, hour: 0, minute: 0),
         isAllDay: true,
         categoryID: work.id
+    )
+    // Additional realistic week events across all days, durations, overlaps & uncategorized accent
+    _ = store.createEvent(
+        title: "Morning run",
+        location: "Riverside Trail",
+        startAt: at(-5, hour: 7, minute: 30),
+        endAt: at(-5, hour: 8, minute: 30),
+        categoryID: health.id
+    )
+    _ = store.createEvent(
+        title: "Lab seminar",
+        location: "CS 302",
+        startAt: at(-5, hour: 10, minute: 0),
+        endAt: at(-5, hour: 11, minute: 30),
+        categoryID: research.id
+    )
+    _ = store.createEvent(
+        title: "Architecture sync",
+        startAt: at(-4, hour: 9, minute: 0),
+        endAt: at(-4, hour: 10, minute: 0),
+        categoryID: work.id
+    )
+    _ = store.createEvent(
+        title: "Spanish tutor",
+        startAt: at(-4, hour: 11, minute: 0),
+        endAt: at(-4, hour: 12, minute: 0),
+        categoryID: learning.id
+    )
+    _ = store.createEvent(
+        title: "Dinner w/ Alex",
+        location: "Bistro 4th",
+        startAt: at(-4, hour: 18, minute: 0),
+        endAt: at(-4, hour: 19, minute: 30),
+        categoryID: social.id
+    )
+    // 3-way overlap on Wednesday to evaluate cascade clarity
+    _ = store.createEvent(
+        title: "Deep reading",
+        startAt: at(-3, hour: 13, minute: 0),
+        endAt: at(-3, hour: 15, minute: 0),
+        categoryID: research.id
+    )
+    _ = store.createEvent(
+        title: "Product critique",
+        startAt: at(-3, hour: 13, minute: 30),
+        endAt: at(-3, hour: 14, minute: 30),
+        categoryID: work.id
+    )
+    _ = store.createEvent(
+        title: "Quick check-in",
+        startAt: at(-3, hour: 14, minute: 0),
+        endAt: at(-3, hour: 14, minute: 45),
+        categoryID: nil // Uncategorized -> tasteful default sapphire accent
+    )
+    _ = store.createEvent(
+        title: "Physio session",
+        startAt: at(-2, hour: 8, minute: 0),
+        endAt: at(-2, hour: 8, minute: 45),
+        categoryID: health.id
+    )
+    _ = store.createEvent(
+        title: "Focus block",
+        location: "Library 2F",
+        startAt: at(-2, hour: 10, minute: 0),
+        endAt: at(-2, hour: 12, minute: 30),
+        categoryID: learning.id
+    )
+    _ = store.createEvent(
+        title: "Dentist appt",
+        startAt: at(-1, hour: 15, minute: 0),
+        endAt: at(-1, hour: 16, minute: 0),
+        categoryID: nil // Uncategorized default accent
+    )
+    _ = store.createEvent(
+        title: "Coffee catch-up",
+        location: "Sightglass",
+        startAt: at(-1, hour: 9, minute: 0),
+        endAt: at(-1, hour: 9, minute: 45),
+        categoryID: social.id
+    )
+    _ = store.createEvent(
+        title: "Flight booking",
+        startAt: at(-6, hour: 14, minute: 0),
+        endAt: at(-6, hour: 14, minute: 30),
+        categoryID: personal.id
+    )
+    _ = store.createEvent(
+        title: "Study group",
+        location: "Room 204",
+        startAt: at(-6, hour: 11, minute: 0),
+        endAt: at(-6, hour: 12, minute: 30),
+        categoryID: learning.id
     )
 
     // Completed time blocks across the week

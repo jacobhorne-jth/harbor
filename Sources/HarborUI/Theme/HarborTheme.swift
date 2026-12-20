@@ -61,6 +61,8 @@ public enum HarborTheme {
     public static let overdueColor = Color(red: 0.788, green: 0.290, blue: 0.247) // #C94A3F
     public static let warningColor = Color(red: 0.776, green: 0.498, blue: 0.090) // #C67F17
     public static let subtleAccent = Color(red: 0.235, green: 0.365, blue: 0.490) // #3C5D7D (deep slate blue)
+    /// Tasteful default accent for uncategorized calendar events (instead of flat gray).
+    public static let defaultEventAccent = Color(red: 0.231, green: 0.435, blue: 0.831) // #3B6FD4
 
     // Warm paper (Light) / Obsidian (Dark) surface hierarchy
     public static func canvasBackground(_ scheme: ColorScheme) -> Color {
@@ -133,6 +135,59 @@ public enum HarborTheme {
             return Color.secondary
         }
         return Color(harborHex: category.colorHex)
+    }
+
+    /// Returns the saturated category color, or Harbor's default sapphire accent when uncategorized.
+    public static func eventCategoryColor(for categoryID: UUID?, in categoriesByID: [UUID: HarborCategory]) -> Color {
+        guard let categoryID, let category = categoriesByID[categoryID] else {
+            return defaultEventAccent
+        }
+        return Color(harborHex: category.colorHex)
+    }
+
+    /// Solid, vibrant event fill. Past events softly recede toward the panel background while staying opaque.
+    public static func eventFillColor(
+        for categoryID: UUID?,
+        in categoriesByID: [UUID: HarborCategory],
+        colorScheme: ColorScheme,
+        isPast: Bool = false
+    ) -> Color {
+        let base = eventCategoryColor(for: categoryID, in: categoriesByID)
+        #if os(macOS)
+        let nsBase = NSColor(base).usingColorSpace(.sRGB) ?? NSColor(defaultEventAccent)
+        if !isPast {
+            return Color(nsColor: nsBase)
+        }
+        let target = colorScheme == .dark
+            ? NSColor(srgbRed: 0.145, green: 0.145, blue: 0.165, alpha: 1)
+            : NSColor(srgbRed: 0.96, green: 0.96, blue: 0.97, alpha: 1)
+        let muted = nsBase.blended(withFraction: 0.28, of: target) ?? nsBase
+        return Color(nsColor: muted)
+        #else
+        return isPast ? base.opacity(0.62) : base
+        #endif
+    }
+
+    /// Picks crisp white or dark ink automatically based on WCAG relative luminance.
+    public static func contrastingInk(on background: Color) -> Color {
+        #if os(macOS)
+        let c = NSColor(background).usingColorSpace(.sRGB) ?? NSColor.systemBlue
+        func linearize(_ v: CGFloat) -> CGFloat {
+            v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+        }
+        let lum = 0.2126 * linearize(c.redComponent)
+            + 0.7152 * linearize(c.greenComponent)
+            + 0.0722 * linearize(c.blueComponent)
+        return lum > 0.46 ? Color(red: 0.08, green: 0.09, blue: 0.11) : Color.white
+        #else
+        return Color.white
+        #endif
+    }
+
+    public static func performSnapHaptic() {
+        #if os(macOS)
+        NSHapticFeedbackManager.defaultPerformer.perform(.alignment, performanceTime: .now)
+        #endif
     }
 
     public static func priorityColor(for priority: TaskPriority) -> Color {
