@@ -1,0 +1,102 @@
+import Foundation
+
+public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable {
+    case today
+    case calendar
+    case tasks
+    case timeBlocks
+    case settings
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .today: return "Today"
+        case .calendar: return "Calendar"
+        case .tasks: return "Tasks"
+        case .timeBlocks: return "Time Blocks"
+        case .settings: return "Settings"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .today: return "sun.max"
+        case .calendar: return "calendar"
+        case .tasks: return "checkmark.circle"
+        case .timeBlocks: return "clock"
+        case .settings: return "gearshape"
+        }
+    }
+}
+
+public enum AppearanceMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case system
+    case light
+    case dark
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .system: return "System"
+        case .light: return "Light"
+        case .dark: return "Dark"
+        }
+    }
+}
+
+public enum CalendarViewMode: String, Codable, CaseIterable, Sendable, Identifiable {
+    case day
+    case week
+    case month
+    case agenda
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .day: return "Day"
+        case .week: return "Week"
+        case .month: return "Month"
+        case .agenda: return "Agenda"
+        }
+    }
+}
+
+public struct AppSettings: Codable, Sendable, Equatable {
+    public var appearanceMode: AppearanceMode
+    /// 1 = Sunday, 2 = Monday.
+    public var weekStartsOn: Int
+    public var showTasksOnCalendar: Bool
+    public var showDeadlinesOnCalendar: Bool
+    public var defaultTaskList: TaskListType
+    public var defaultCalendarMode: CalendarViewMode
+    public var calendarScrollHour: Int
+    public var sidebarCollapsed: Bool
+    public var hiddenCategoryIDs: [UUID]
+
+    public init(
+        appearanceMode: AppearanceMode = .system,
+        weekStartsOn: Int = 1,
+        showTasksOnCalendar: Bool = true,
+        showDeadlinesOnCalendar: Bool = true,
+        defaultTaskList: TaskListType = .haveToDo,
+        defaultCalendarMode: CalendarViewMode = .week,
+        calendarScrollHour: Int = 7,
+        sidebarCollapsed: Bool = false,
+        hiddenCategoryIDs: [UUID] = []
+    ) {
+        self.appearanceMode = appearanceMode
+        self.weekStartsOn = weekStartsOn == 2 ? 2 : 1
+        self.showTasksOnCalendar = showTasksOnCalendar
+        self.showDeadlinesOnCalendar = showDeadlinesOnCalendar
+        self.defaultTaskList = defaultTaskList
+        self.defaultCalendarMode = defaultCalendarMode
+        self.calendarScrollHour = max(0, min(20, calendarScrollHour))
+        self.sidebarCollapsed = sidebarCollapsed
+        self.hiddenCategoryIDs = hiddenCategoryIDs
+    }
+
+    public static let `default` = AppSettings()
+}
