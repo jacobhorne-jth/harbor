@@ -249,6 +249,21 @@ public struct TasksView: View {
                                         let slot = Calendar.current.date(byAdding: .hour, value: 1, to: Date()) ?? Date()
                                         store.scheduleTaskOnCalendar(taskID: task.id, startAt: slot, durationMinutes: 60)
                                     },
+                                    onMoveToList: { newList in
+                                        var copy = task
+                                        copy.listType = newList
+                                        store.updateTask(copy)
+                                    },
+                                    onAssignCategory: { newCatID in
+                                        var copy = task
+                                        copy.categoryID = newCatID
+                                        store.updateTask(copy)
+                                    },
+                                    onSetPriority: { newPriority in
+                                        var copy = task
+                                        copy.priority = newPriority
+                                        store.updateTask(copy)
+                                    },
                                     onRestore: task.isTrashed ? {
                                         store.restoreTaskFromTrash(id: task.id)
                                     } : nil,

@@ -279,6 +279,27 @@ public struct TimeGridView: View {
             .onTapGesture {
                 onSelectEvent(event)
             }
+            .contextMenu {
+                Button("Edit") { onSelectEvent(event) }
+                Button("Start Time Block") {
+                    store.startTimeBlock(
+                        activityName: event.title,
+                        categoryID: event.categoryID,
+                        labelIDs: event.labelIDs,
+                        linkedTaskID: event.linkedTaskID,
+                        linkedEventID: event.id
+                    )
+                }
+                if let linkedTask {
+                    Button(linkedTask.isCompleted ? "Mark Task Incomplete" : "Complete Linked Task") {
+                        store.toggleTaskCompletion(id: linkedTask.id)
+                    }
+                }
+                Divider()
+                Button("Delete", role: .destructive) {
+                    store.deleteEvent(id: event.id)
+                }
+            }
             .gesture(
                 DragGesture(minimumDistance: 6)
                     .onChanged { value in

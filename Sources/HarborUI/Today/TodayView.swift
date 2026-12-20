@@ -231,6 +231,30 @@ public struct TodayView: View {
                     labelIDs: task.labelIDs,
                     linkedTaskID: task.id
                 )
+            },
+            onScheduleOnCalendar: {
+                let cal = Calendar.current
+                let nextHour = cal.date(byAdding: .hour, value: 1, to: now) ?? now
+                let slot = cal.date(bySettingHour: cal.component(.hour, from: nextHour), minute: 0, second: 0, of: nextHour) ?? nextHour
+                store.scheduleTaskOnCalendar(taskID: task.id, startAt: slot, durationMinutes: 60)
+            },
+            onMoveToList: { newList in
+                var copy = task
+                copy.listType = newList
+                store.updateTask(copy)
+            },
+            onAssignCategory: { newCatID in
+                var copy = task
+                copy.categoryID = newCatID
+                store.updateTask(copy)
+            },
+            onSetPriority: { newPriority in
+                var copy = task
+                copy.priority = newPriority
+                store.updateTask(copy)
+            },
+            onDelete: {
+                store.moveTaskToTrash(id: task.id, now: now)
             }
         )
     }

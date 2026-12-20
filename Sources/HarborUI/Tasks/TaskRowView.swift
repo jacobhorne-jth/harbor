@@ -12,6 +12,9 @@ public struct TaskRowView: View {
     public let onSelect: () -> Void
     public var onStartTimeBlock: (() -> Void)? = nil
     public var onScheduleOnCalendar: (() -> Void)? = nil
+    public var onMoveToList: ((TaskListType) -> Void)? = nil
+    public var onAssignCategory: ((UUID?) -> Void)? = nil
+    public var onSetPriority: ((TaskPriority) -> Void)? = nil
     public var onRestore: (() -> Void)? = nil
     public var onDelete: (() -> Void)? = nil
 
@@ -28,6 +31,9 @@ public struct TaskRowView: View {
         onSelect: @escaping () -> Void,
         onStartTimeBlock: (() -> Void)? = nil,
         onScheduleOnCalendar: (() -> Void)? = nil,
+        onMoveToList: ((TaskListType) -> Void)? = nil,
+        onAssignCategory: ((UUID?) -> Void)? = nil,
+        onSetPriority: ((TaskPriority) -> Void)? = nil,
         onRestore: (() -> Void)? = nil,
         onDelete: (() -> Void)? = nil
     ) {
@@ -41,6 +47,9 @@ public struct TaskRowView: View {
         self.onSelect = onSelect
         self.onStartTimeBlock = onStartTimeBlock
         self.onScheduleOnCalendar = onScheduleOnCalendar
+        self.onMoveToList = onMoveToList
+        self.onAssignCategory = onAssignCategory
+        self.onSetPriority = onSetPriority
         self.onRestore = onRestore
         self.onDelete = onDelete
     }
@@ -190,6 +199,56 @@ public struct TaskRowView: View {
         .onTapGesture(perform: onSelect)
         .onHover { hovering in
             isHovered = hovering
+        }
+        .contextMenu {
+            if !task.isTrashed {
+                Button(task.isCompleted ? "Mark Incomplete" : "Complete", action: onToggleComplete)
+                Button("Edit", action: onSelect)
+
+                if let onStartTimeBlock, task.isActive {
+                    Button("Start Time Block", action: onStartTimeBlock)
+                }
+                if let onScheduleOnCalendar, task.isActive {
+                    Button("Schedule on Calendar", action: onScheduleOnCalendar)
+                }
+
+                if let onMoveToList, task.isActive {
+                    let target: TaskListType = task.listType == .haveToDo ? .wantToDo : .haveToDo
+                    Button("Move to \(target.displayName)") {
+                        onMoveToList(target)
+                    }
+                }
+
+                if let onAssignCategory, !categoriesByID.isEmpty, task.isActive {
+                    Menu("Category") {
+                        Button("None") { onAssignCategory(nil) }
+                        Divider()
+                        ForEach(
+                            categoriesByID.values
+                                .filter { !$0.isArchived }
+                                .sorted { $0.sortOrder < $1.sortOrder }
+                        ) { cat in
+                            Button(cat.name) { onAssignCategory(cat.id) }
+                        }
+                    }
+                }
+
+                if let onSetPriority, task.isActive {
+                    Menu("Priority") {
+                        ForEach(TaskPriority.allCases) { p in
+                            Button(p.displayName) { onSetPriority(p) }
+                        }
+                    }
+                }
+
+                Divider()
+            } else if let onRestore {
+                Button("Restore", action: onRestore)
+            }
+
+            if let onDelete {
+                Button(task.isTrashed ? "Delete Permanently" : "Move to Trash", role: .destructive, action: onDelete)
+            }
         }
     }
 

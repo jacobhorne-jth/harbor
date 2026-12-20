@@ -91,6 +91,16 @@ public struct TimeBlockEditorSheet: View {
                                 }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
+
+                                let roundedMinutes = max(15, TimeBlockAnalytics.roundToQuarterHour(rawElapsed) / 60)
+                                if adjustedMinutes != roundedMinutes {
+                                    Button("Reset") {
+                                        adjustedMinutes = roundedMinutes
+                                    }
+                                    .buttonStyle(.plain)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                }
                             } else {
                                 Text("Uses elapsed")
                                     .font(.caption)
