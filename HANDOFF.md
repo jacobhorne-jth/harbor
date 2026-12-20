@@ -44,7 +44,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - Added `today-overflow-light.png` and `today-overflow-dark.png` snapshot renders (18 tasks, 15 events) to `HarborSnapshot`.
 - Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
 - Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
-- Removed the `PT` timezone abbreviation label from the calendar week header gutter.
+- Added `CategoryColorPopover` (8 presets, custom macOS `ColorPicker`, and `#HEX` input), made every category color dot clickable in `Settings → Categories`, added right-click `Change color…` in `CalendarMiniSidebar`, and added a palette icon + separator before the custom `ColorPicker` in `ColorPresetPicker`.
 
 ## Verification
 

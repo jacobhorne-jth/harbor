@@ -78,13 +78,15 @@ public struct LabelChip: View {
 
 public struct ColorPresetPicker: View {
     @Binding public var colorHex: String
+    public var showsHexField: Bool
 
-    public init(colorHex: Binding<String>) {
+    public init(colorHex: Binding<String>, showsHexField: Bool = false) {
         self._colorHex = colorHex
+        self.showsHexField = showsHexField
     }
 
     public var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 7) {
             ForEach(ColorPreset.defaults) { preset in
                 let isSelected = HexColorParser.normalize(colorHex) == preset.hex
                 Button {
@@ -96,22 +98,123 @@ public struct ColorPresetPicker: View {
                         .overlay {
                             if isSelected {
                                 Circle()
-                                    .strokeBorder(Color.primary.opacity(0.75), lineWidth: 1.5)
+                                    .strokeBorder(Color.primary.opacity(0.8), lineWidth: 1.5)
                                     .padding(-2)
                             }
                         }
                 }
                 .buttonStyle(.plain)
+                .help(preset.name)
                 .accessibilityLabel(preset.name)
             }
 
-            ColorPicker("", selection: Binding(
+            Rectangle()
+                .fill(Color.primary.opacity(0.12))
+                .frame(width: 1, height: 18)
+                .padding(.horizontal, 2)
+
+            ColorPicker(selection: Binding(
                 get: { Color(harborHex: colorHex) },
                 set: { colorHex = $0.toHarborHex() }
-            ), supportsOpacity: false)
-            .labelsHidden()
-            .frame(width: 44, height: 24)
-            .padding(.leading, 4)
+            ), supportsOpacity: false) {
+                HStack(spacing: 4) {
+                    Image(systemName: "paintpalette")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    if showsHexField {
+                        Text("Custom")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .fixedSize()
+            .help("Pick a custom color")
+        }
+    }
+}
+
+/// Compact popover editor for changing any category's color (presets, macOS color wheel, or hex).
+public struct CategoryColorPopover: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Binding public var colorHex: String
+    @State private var hexDraft: String
+
+    public init(colorHex: Binding<String>) {
+        self._colorHex = colorHex
+        self._hexDraft = State(initialValue: HexColorParser.normalize(colorHex.wrappedValue))
+    }
+
+    public var body: some View {
+        let columns = Array(repeating: GridItem(.fixed(24), spacing: 8), count: 4)
+
+        VStack(alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(ColorPreset.defaults) { preset in
+                    let isSelected = HexColorParser.normalize(colorHex) == preset.hex
+                    Button {
+                        colorHex = preset.hex
+                        hexDraft = preset.hex
+                    } label: {
+                        Circle()
+                            .fill(Color(harborHex: preset.hex))
+                            .frame(width: 22, height: 22)
+                            .overlay {
+                                if isSelected {
+                                    Circle()
+                                        .strokeBorder(Color.primary.opacity(0.85), lineWidth: 2)
+                                        .padding(-2.5)
+                                }
+                            }
+                    }
+                    .buttonStyle(.plain)
+                    .help(preset.name)
+                }
+            }
+
+            Rectangle()
+                .fill(HarborTheme.borderSubtle(colorScheme))
+                .frame(height: 1)
+
+            HStack(spacing: 8) {
+                ColorPicker(selection: Binding(
+                    get: { Color(harborHex: colorHex) },
+                    set: {
+                        let hex = $0.toHarborHex()
+                        colorHex = hex
+                        hexDraft = hex
+                    }
+                ), supportsOpacity: false) {
+                    Text("Custom")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                }
+                .fixedSize()
+
+                Spacer(minLength: 4)
+
+                TextField("#3B82F6", text: $hexDraft)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 12, weight: .medium).monospaced())
+                    .frame(width: 68)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 3)
+                    .background(HarborTheme.controlSurface(colorScheme), in: RoundedRectangle(cornerRadius: 4))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 4)
+                            .strokeBorder(HarborTheme.borderSubtle(colorScheme), lineWidth: 1)
+                    )
+                    .onSubmit {
+                        let normalized = HexColorParser.normalize(hexDraft)
+                        colorHex = normalized
+                        hexDraft = normalized
+                    }
+            }
+        }
+        .padding(12)
+        .frame(width: 196)
+        .onChange(of: colorHex) { _, newValue in
+            hexDraft = HexColorParser.normalize(newValue)
         }
     }
 }

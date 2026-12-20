@@ -8,6 +8,7 @@ public struct CalendarMiniSidebar: View {
     public var nowReference: Date = Date()
 
     @State private var displayedMonth: Date
+    @State private var colorPopoverCategoryID: UUID? = nil
 
     public init(
         store: HarborStore,
@@ -180,6 +181,29 @@ public struct CalendarMiniSidebar: View {
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Change color…") {
+                                colorPopoverCategoryID = cat.id
+                            }
+                        }
+                        .popover(
+                            isPresented: Binding(
+                                get: { colorPopoverCategoryID == cat.id },
+                                set: { if !$0 && colorPopoverCategoryID == cat.id { colorPopoverCategoryID = nil } }
+                            ),
+                            arrowEdge: .trailing
+                        ) {
+                            CategoryColorPopover(
+                                colorHex: Binding(
+                                    get: { store.categoriesByID[cat.id]?.colorHex ?? cat.colorHex },
+                                    set: { newHex in
+                                        var updated = store.categoriesByID[cat.id] ?? cat
+                                        updated.colorHex = newHex
+                                        store.updateCategory(updated)
+                                    }
+                                )
+                            )
+                        }
                     }
                 }
             }

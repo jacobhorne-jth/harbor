@@ -9,6 +9,7 @@ public struct SettingsView: View {
     @State private var newCategoryName = ""
     @State private var newCategoryColor = ColorPreset.defaults[1].hex
     @State private var editingCategory: HarborCategory? = nil
+    @State private var colorPopoverCategoryID: UUID? = nil
     @State private var categoryPendingDelete: HarborCategory? = nil
 
     @State private var newLabelName = ""
@@ -86,7 +87,33 @@ public struct SettingsView: View {
                 if !store.activeCategories.isEmpty {
                     ForEach(Array(store.activeCategories.enumerated()), id: \.element.id) { index, category in
                         HStack(spacing: 12) {
-                            CategoryDot(colorHex: category.colorHex, size: 11)
+                            Button {
+                                colorPopoverCategoryID = category.id
+                            } label: {
+                                CategoryDot(colorHex: category.colorHex, size: 13)
+                                    .padding(4)
+                                    .contentShape(Circle())
+                            }
+                            .buttonStyle(.plain)
+                            .help("Change color")
+                            .popover(
+                                isPresented: Binding(
+                                    get: { colorPopoverCategoryID == category.id },
+                                    set: { if !$0 && colorPopoverCategoryID == category.id { colorPopoverCategoryID = nil } }
+                                ),
+                                arrowEdge: .bottom
+                            ) {
+                                CategoryColorPopover(
+                                    colorHex: Binding(
+                                        get: { store.categoriesByID[category.id]?.colorHex ?? category.colorHex },
+                                        set: { newHex in
+                                            var updated = store.categoriesByID[category.id] ?? category
+                                            updated.colorHex = newHex
+                                            store.updateCategory(updated)
+                                        }
+                                    )
+                                )
+                            }
 
                             Text(category.name)
                                 .font(.system(size: 14.5, weight: .medium))
@@ -439,7 +466,7 @@ private struct CategoryEditorSheet: View {
                     .font(.system(size: 14.5))
             }
 
-            ColorPresetPicker(colorHex: $colorHex)
+            ColorPresetPicker(colorHex: $colorHex, showsHexField: true)
 
             HStack {
                 Button("Cancel") { dismiss() }
@@ -488,7 +515,7 @@ private struct LabelEditorSheet: View {
                     .font(.system(size: 14.5))
             }
 
-            ColorPresetPicker(colorHex: $colorHex)
+            ColorPresetPicker(colorHex: $colorHex, showsHexField: true)
 
             HStack {
                 Button("Cancel") { dismiss() }
