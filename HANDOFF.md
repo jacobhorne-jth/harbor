@@ -2,37 +2,51 @@
 
 ## Current Status
 
-Project initialized with Swift Package architecture, git repository, and baseline documentation. No domain models, persistence, or UI views are implemented yet.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`. All core targets build cleanly, all 23 unit tests pass, and Light/Dark UI snapshots have been rendered and refined.
 
 ## Implemented
 
-- Git repository initialized on `main` with remote `origin` pointing to `https://github.com/jacobhorne-jth/harbor.git`.
-- `Package.swift` configured for `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests` with zero external dependencies.
-- `.gitignore` configured to exclude build outputs, local SQLite databases, snapshots, and secrets.
-- `scripts/build-app.sh` prepared to bundle `build/Harbor.app`.
-- Documentation created: `README.md`, `AGENTS.md`, `PROJECT_CONTEXT.md`, and `HANDOFF.md`.
+- **Domain Models (`HarborCore/Models`):** `HarborCategory`, `HarborLabel`, `RecurrenceRule`, `TaskItem`, `TaskSubtask`, `TaskCompletionRecord`, `CalendarEvent`, `CalendarEventOccurrence`, `TimeBlock`, `AppSettings`, `ColorPreset`, and `HexColorParser`.
+- **Domain Engines (`HarborCore/Domain`):** `NaturalDateParser` (dates, times, recurrence phrases), `RecurrenceEngine`, `TodayPlanner`, `CalendarLayout` (overlapping event column packing), `TimeBlockAnalytics` (15-minute rounding, category breakdowns, daily totals), and `ExportService` (JSON export).
+- **Persistence (`HarborCore/Persistence`):** `SQLiteDatabase` (WAL, foreign keys, transactions), `DatabaseMigrations` (versioned schema), and `HarborRepository` CRUD across all entities.
+- **State (`HarborCore/Store`):** `@MainActor @Observable HarborStore` with undo stack, recurring task completion history, safe category/label deletion, single active time block enforcement, and task-to-calendar linking.
+- **Sync Abstraction (`HarborCore/Integrations`):** `CalendarSyncProvider` protocol and honest unconfigured `GoogleCalendarSyncProvider`.
+- **macOS UI (`HarborUI` / `HarborApp`):**
+  - Collapsible sidebar shell (`Today`, `Calendar`, `Tasks`, `Time Blocks`, `Settings`), keyboard shortcuts, and global Quick Add modal.
+  - **Today:** Date header + quick add, live timestamp-based active time block banner (hidden when idle), `Up Next` / `Now` bar (hidden when idle), 60/40 Tasks and chronological Schedule columns (Have to Do only by default, overdue separated, deduplicated).
+  - **Tasks:** Inbox, Today, Upcoming, Have to Do, Want to Do, per-category views, Completed history (including recurring records), recoverable Trash, inline natural-language creation, drag-and-drop reordering, search, label filtering, full task editor with separate scheduled vs. deadline dates, subtasks, and recurrence.
+  - **Calendar:** Day, Week (default), Month, and Agenda views; all-day/multi-day strip; current-time indicator behind events; overlapping column layout; click/drag to create, drag to reschedule, bottom-edge resize (15-minute snaps); category visibility filters; linked task completion.
+  - **Time Blocks:** Start sheet with user-defined categories and task/event links; live active tracking persisted across restarts; edit sheet with separate elapsed and 15-minute adjusted duration; manual retrospective logging; Day/Week/Month/Custom analytics with category breakdown bars and daily Swift Charts bar chart.
+  - **Settings:** Category management (create, rename, reorder, preset + custom color picker, archive, safe delete), label management, Light/Dark/System theme, calendar preferences, honest Google Calendar sync status, and JSON export.
+- **Visual Snapshot Tool (`HarborSnapshot`):** Offscreen PNG renderer for all views in Light and Dark modes using seeded in-memory data.
 
 ## Partially Implemented
 
-- None.
+- None within the V1 local scope.
 
 ## Known Bugs & Limitations
 
-- Full Xcode is not installed in this environment; development uses Apple Swift 6.3.1 Command Line Tools and `Testing.framework`.
-- Google Calendar synchronization is unconfigured (no OAuth client credentials).
+- Google Calendar sync is intentionally unconfigured (no OAuth client credentials or Keychain flow bundled).
+- Full Xcode is not installed in the current environment; `swift test` uses explicit Command Line Tools framework paths documented in `README.md`.
+- Calendar multi-day timed event spans display per-day; drag-and-drop between Task list and Calendar grid is handled via the Schedule action rather than cross-pane drag.
 
 ## Next Steps
 
-1. Implement `HarborCore/Models` and `HarborCore/Domain` (natural-language dates, recurrence, Today planner, calendar layout, time-block analytics, export).
-2. Implement `HarborCore/Persistence` (SQLite3 wrapper, migrations, repository) and `HarborStore`.
-3. Add unit tests in `Tests/HarborCoreTests` and verify with `swift test`.
-4. Build `HarborUI` design system, sidebar shell, quick-add, and all five feature areas (Settings/Categories, Tasks, Calendar, Time Blocks, Today).
-5. Render and visually inspect Light/Dark snapshots via `HarborSnapshot`, simplify UI, and polish interactions.
+1. Wire Google Calendar OAuth 2.0 + Keychain token storage when credentials are supplied.
+2. Add an app icon and optional macOS menu bar extra (`MenuBarExtra`) for quick time-block control.
+3. Create an Xcode project wrapper when ready to build iOS companion and WidgetKit targets sharing `HarborCore`.
+4. Expand test coverage for edge cases in DST transitions and month-end recurrence.
 
 ## Recent Changes
 
-- Initialized repository structure, build configuration, and project documentation.
+- Implemented `HarborCore` domain models, engines, SQLite3 persistence, migrations, and `HarborStore`.
+- Built `HarborUI`, `HarborApp`, and `HarborSnapshot` across all five V1 modules.
+- Visual inspection pass refined Dark Mode sidebar opacity, ColorPicker swatch spacing, Today deterministic clock support, event z-order over the current-time indicator, and calendar hour label alignment.
+- Updated `README.md` and `HANDOFF.md` with build/test commands and verification results.
 
 ## Verification
 
-- Pending first target implementation.
+- `swift build` succeeded cleanly with zero warnings or errors.
+- `swift test` passed 23/23 tests across 7 suites in 0.006s.
+- All 14 Light/Dark PNG snapshots inspected via `HarborSnapshot`.
+- `scripts/build-app.sh` verified packaging `build/Harbor.app`.
