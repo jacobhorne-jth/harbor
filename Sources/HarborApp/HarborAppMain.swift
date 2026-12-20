@@ -1,10 +1,12 @@
 import SwiftUI
+import AppKit
 import HarborCore
 import HarborUI
 
 @main
 struct HarborApp: App {
     @State private var store: HarborStore
+    @Environment(\.openWindow) private var openWindow
 
     init() {
         let repository: HarborRepository
@@ -17,7 +19,7 @@ struct HarborApp: App {
     }
 
     var body: some Scene {
-        WindowGroup("Harbor") {
+        WindowGroup("Harbor", id: "main") {
             ContentView(store: store)
                 .frame(minWidth: 920, minHeight: 620)
                 .preferredColorScheme(store.settings.appearanceMode.colorScheme)
@@ -73,5 +75,38 @@ struct HarborApp: App {
                 .keyboardShortcut(",", modifiers: [.command])
             }
         }
+
+        MenuBarExtra {
+            MenuBarPopoverView(
+                store: store,
+                onOpenMainWindow: {
+                    NSApp.activate(ignoringOtherApps: true)
+                    openWindow(id: "main")
+                },
+                onQuickAdd: {
+                    NSApp.activate(ignoringOtherApps: true)
+                    openWindow(id: "main")
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+                        NotificationCenter.default.post(name: .harborQuickAdd, object: nil)
+                    }
+                },
+                onQuit: {
+                    NSApp.terminate(nil)
+                }
+            )
+        } label: {
+            if let active = store.activeTimeBlock {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let elapsed = TimeBlockAnalytics.formatElapsedTimer(active.rawElapsedSeconds(now: context.date))
+                    HStack(spacing: 4) {
+                        Image(systemName: "record.circle")
+                        Text(elapsed).monospacedDigit()
+                    }
+                }
+            } else {
+                Image(systemName: "clock")
+            }
+        }
+        .menuBarExtraStyle(.window)
     }
 }
