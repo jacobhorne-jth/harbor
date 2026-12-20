@@ -8,6 +8,7 @@ public extension Notification.Name {
 }
 
 public struct ContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     @State private var selection: HarborSection
     @State private var showingQuickAdd = false
@@ -37,7 +38,7 @@ public struct ContentView: View {
                 .transition(.move(edge: .leading).combined(with: .opacity))
 
                 Rectangle()
-                    .fill(HarborTheme.hairline)
+                    .fill(HarborTheme.border(colorScheme))
                     .frame(width: 1)
             }
 
@@ -83,10 +84,10 @@ public struct ContentView: View {
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 8)
-                    .background(windowBackground, in: RoundedRectangle(cornerRadius: 6))
+                    .background(HarborTheme.panelBackground(colorScheme), in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 6)
-                            .strokeBorder(HarborTheme.hairline, lineWidth: 1)
+                        RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                            .strokeBorder(HarborTheme.borderStrong(colorScheme), lineWidth: 1)
                     )
                     .padding(16)
                     .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -192,10 +193,6 @@ public struct ContentView: View {
     }
 
     private var windowBackground: Color {
-        #if os(macOS)
-        Color(nsColor: .windowBackgroundColor)
-        #else
-        Color(uiColor: .systemBackground)
-        #endif
+        HarborTheme.canvasBackground(colorScheme)
     }
 }

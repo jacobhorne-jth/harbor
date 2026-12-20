@@ -23,21 +23,29 @@ public struct SidebarView: View {
             HStack(spacing: 8) {
                 Text("Harbor")
                     .font(.system(size: 14, weight: .semibold))
+                    .tracking(-0.15)
                     .foregroundStyle(.primary)
                 Spacer()
                 Button(action: onQuickAdd) {
                     Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.secondary)
                         .frame(width: 24, height: 24)
-                        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 5))
+                        .background(
+                            HarborTheme.panelBackground(colorScheme),
+                            in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                        )
+                        .overlay(
+                            RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                                .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
+                        )
                 }
                 .buttonStyle(.plain)
                 .help("Quick Add (⌘N)")
             }
             .padding(.horizontal, 14)
             .padding(.top, 14)
-            .padding(.bottom, 12)
+            .padding(.bottom, 14)
 
             // Primary navigation
             VStack(spacing: 2) {
@@ -49,8 +57,9 @@ public struct SidebarView: View {
 
             Spacer()
 
-            Divider()
-                .opacity(0.6)
+            Rectangle()
+                .fill(HarborTheme.borderSubtle(colorScheme))
+                .frame(height: 1)
                 .padding(.horizontal, 10)
 
             navRow(.settings)
@@ -58,7 +67,7 @@ public struct SidebarView: View {
                 .padding(.vertical, 8)
         }
         .frame(width: 204)
-        .background(sidebarBackground)
+        .background(HarborTheme.sidebarBackground(colorScheme))
     }
 
     private func navRow(_ section: HarborSection) -> some View {
@@ -68,13 +77,13 @@ public struct SidebarView: View {
         } label: {
             HStack(spacing: 9) {
                 Image(systemName: section.systemImage)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? Color.primary : Color.secondary)
                     .frame(width: 18, alignment: .center)
 
                 Text(section.title)
-                    .font(.system(size: 13, weight: isSelected ? .medium : .regular))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.82))
+                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.80))
 
                 Spacer()
 
@@ -82,7 +91,7 @@ public struct SidebarView: View {
                     let count = TodayPlanner.tasksForTodayList(tasks: store.tasks).count
                     if count > 0 {
                         Text("\(count)")
-                            .font(.caption2.monospacedDigit())
+                            .font(.system(size: 11, weight: .medium).monospacedDigit())
                             .foregroundStyle(.secondary)
                     }
                 } else if section == .timeBlocks && store.activeTimeBlock != nil {
@@ -94,18 +103,15 @@ public struct SidebarView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
             .background(
-                isSelected ? Color.primary.opacity(0.08) : Color.clear,
-                in: RoundedRectangle(cornerRadius: 6)
+                isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
+                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                    .strokeBorder(isSelected ? HarborTheme.border(colorScheme) : Color.clear, lineWidth: 1)
             )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-    }
-
-    private var sidebarBackground: Color {
-        if colorScheme == .dark {
-            return Color(red: 0.135, green: 0.135, blue: 0.142)
-        }
-        return Color(red: 0.968, green: 0.968, blue: 0.973)
     }
 }

@@ -31,15 +31,85 @@ public enum HarborTheme {
     public static let spaceXS: CGFloat = 4
     public static let spaceSM: CGFloat = 8
     public static let spaceMD: CGFloat = 12
-    public static let spaceLG: CGFloat = 20
-    public static let spaceXL: CGFloat = 28
+    public static let spaceLG: CGFloat = 16
+    public static let spaceXL: CGFloat = 24
 
-    // Subtle semantic surfaces
-    public static let hairline = Color.primary.opacity(0.08)
+    // Geometry tokens (structured minimalism: modest, blocky radii)
+    public static let panelRadius: CGFloat = 8
+    public static let controlRadius: CGFloat = 5
+    public static let chipRadius: CGFloat = 4
+    public static let panelHeaderHeight: CGFloat = 38
+    public static let contentMaxWidth: CGFloat = 1040
+
+    // Accent & state colors
+    public static let overdueColor = Color(red: 0.84, green: 0.25, blue: 0.24)
+    public static let warningColor = Color(red: 0.86, green: 0.55, blue: 0.12)
+
+    // Structured surface hierarchy
+    public static func canvasBackground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.070, green: 0.071, blue: 0.078) // #121214
+            : Color(red: 0.953, green: 0.953, blue: 0.961) // #F3F3F5
+    }
+
+    public static func sidebarBackground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.055, green: 0.055, blue: 0.063) // #0E0E10
+            : Color(red: 0.929, green: 0.929, blue: 0.941) // #EDEDF0
+    }
+
+    public static func panelBackground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.102, green: 0.102, blue: 0.114) // #1A1A1D
+            : Color.white
+    }
+
+    public static func panelHeaderBackground(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.122, green: 0.122, blue: 0.137) // #1F1F23
+            : Color(red: 0.976, green: 0.976, blue: 0.984) // #F9F9FB
+    }
+
+    public static func controlSurface(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color(red: 0.145, green: 0.145, blue: 0.161) // #252529
+            : Color(red: 0.953, green: 0.953, blue: 0.961) // #F3F3F5
+    }
+
+    public static func hoverSurface(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color.white.opacity(0.04)
+            : Color.black.opacity(0.03)
+    }
+
+    public static func selectedSurface(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color.white.opacity(0.085)
+            : Color.black.opacity(0.065)
+    }
+
+    public static func border(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color.white.opacity(0.095)
+            : Color.black.opacity(0.095)
+    }
+
+    public static func borderSubtle(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color.white.opacity(0.06)
+            : Color.black.opacity(0.06)
+    }
+
+    public static func borderStrong(_ scheme: ColorScheme) -> Color {
+        scheme == .dark
+            ? Color.white.opacity(0.16)
+            : Color.black.opacity(0.16)
+    }
+
+    // Legacy alias kept for views not yet migrated to scheme-aware borders
+    public static let hairline = Color.primary.opacity(0.085)
     public static let subtleFill = Color.primary.opacity(0.04)
     public static let activeTint = Color.accentColor.opacity(0.10)
-    public static let overdueColor = Color(red: 0.85, green: 0.25, blue: 0.24)
-    public static let warningColor = Color(red: 0.88, green: 0.56, blue: 0.12)
 
     public static func categoryColor(for categoryID: UUID?, in categoriesByID: [UUID: HarborCategory]) -> Color {
         guard let categoryID, let category = categoriesByID[categoryID] else {
