@@ -43,11 +43,15 @@ public struct TasksView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     @State private var selectedFilter: TasksFilter
-    @State private var searchText: String = ""
     @State private var labelFilterID: UUID? = nil
     @State private var editingTask: TaskItem? = nil
     @State private var schedulingTask: TaskItem? = nil
     @State private var draggingTaskID: UUID? = nil
+    @State private var composerOpen: Bool = false
+
+    @State private var showingNewCategory: Bool = false
+    @State private var editingCategory: HarborCategory? = nil
+    @State private var colorPopoverCategoryID: UUID? = nil
 
     public init(store: HarborStore, initialFilter: TasksFilter = .haveToDo) {
         self.store = store
@@ -65,16 +69,27 @@ public struct TasksView: View {
             mainListPane
         }
         .background(HarborTheme.canvasBackground(colorScheme))
+        .onChange(of: selectedFilter) { _, _ in
+            composerOpen = false
+        }
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
         }
         .sheet(item: $schedulingTask) { task in
             ScheduleTaskSheet(store: store, task: task)
         }
+        .sheet(isPresented: $showingNewCategory) {
+            NewCategorySheet(store: store) { created in
+                selectedFilter = .category(created.id)
+            }
+        }
+        .sheet(item: $editingCategory) { category in
+            NewCategorySheet(store: store, editing: category)
+        }
     }
 
     private var filterSidebar: some View {
-        ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 3) {
                 filterRow(.inbox, icon: "tray", count: inboxCount)
                 filterRow(.today, icon: "sun.max", count: todayCount)
@@ -89,25 +104,74 @@ public struct TasksView: View {
                 filterRow(.haveToDo, icon: "checkmark.circle", count: listCount(.haveToDo))
                 filterRow(.wantToDo, icon: "sparkles", count: listCount(.wantToDo))
 
-                if !store.activeCategories.isEmpty {
-                    Rectangle()
-                        .fill(HarborTheme.borderSubtle(colorScheme))
-                        .frame(height: 1)
-                        .padding(.vertical, 8)
-                        .padding(.horizontal, 10)
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+                    .padding(.vertical, 8)
+                    .padding(.horizontal, 10)
+            }
+            .padding(.horizontal, 10)
+            .padding(.top, 18)
 
-                    Text("CATEGORIES")
+            // Categories header with + button
+            HStack {
+                Text("CATEGORIES")
+                    .font(.system(size: 11, weight: .semibold))
+                    .tracking(0.5)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Button {
+                    showingNewCategory = true
+                } label: {
+                    Image(systemName: "plus")
                         .font(.system(size: 11, weight: .semibold))
-                        .tracking(0.5)
                         .foregroundStyle(.secondary)
-                        .padding(.horizontal, 12)
-                        .padding(.bottom, 4)
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+                .help("New category")
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 4)
 
+            // Scrollable categories list
+            ScrollView {
+                VStack(alignment: .leading, spacing: 3) {
                     ForEach(store.activeCategories) { category in
                         categoryFilterRow(category)
                     }
-                }
 
+                    if store.activeCategories.isEmpty {
+                        Button {
+                            showingNewCategory = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .frame(width: 18)
+                                Text("New category")
+                                    .font(.system(size: 13, weight: .medium))
+                                Spacer()
+                            }
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 10)
+                            .frame(height: 30)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
+                    }
+                }
+                .padding(.horizontal, 10)
+                .padding(.bottom, 6)
+            }
+            .frame(maxHeight: .infinity, alignment: .top)
+
+            VStack(alignment: .leading, spacing: 3) {
                 Rectangle()
                     .fill(HarborTheme.borderSubtle(colorScheme))
                     .frame(height: 1)
@@ -118,7 +182,7 @@ public struct TasksView: View {
                 filterRow(.trash, icon: "trash", count: trashCount == 0 ? nil : trashCount)
             }
             .padding(.horizontal, 10)
-            .padding(.vertical, 18)
+            .padding(.bottom, 18)
         }
         .frame(width: 216)
         .background(HarborTheme.panelHeaderBackground(colorScheme))
@@ -158,51 +222,96 @@ public struct TasksView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
     }
 
     private func categoryFilterRow(_ category: HarborCategory) -> some View {
         let filter = TasksFilter.category(category.id)
         let isSelected = selectedFilter == filter
         let count = store.tasks.filter { $0.isActive && $0.categoryID == category.id }.count
-        return Button {
-            selectedFilter = filter
-        } label: {
-            HStack(spacing: 10) {
-                CategoryDot(colorHex: category.colorHex, size: 8)
-                    .frame(width: 18)
-                Text(category.name)
-                    .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
-                    .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.78))
-                    .lineLimit(1)
-                Spacer()
-                if count > 0 {
-                    Text("\(count)")
-                        .font(.system(size: 12, weight: .medium).monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
+        return HStack(spacing: 6) {
+            Button {
+                colorPopoverCategoryID = category.id
+            } label: {
+                CategoryDot(colorHex: category.colorHex, size: 8.5)
+                    .frame(width: 18, height: 24)
+                    .contentShape(Rectangle())
             }
-            .padding(.horizontal, 10)
-            .frame(height: 34)
-            .background(
-                isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
-                in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-                    .strokeBorder(isSelected ? HarborTheme.border(colorScheme) : Color.clear, lineWidth: 1)
-            )
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .harborCursor(.pointingHand)
+            .help("Change color")
+            .popover(
+                isPresented: Binding(
+                    get: { colorPopoverCategoryID == category.id },
+                    set: { if !$0 && colorPopoverCategoryID == category.id { colorPopoverCategoryID = nil } }
+                ),
+                arrowEdge: .trailing
+            ) {
+                CategoryColorPopover(
+                    colorHex: Binding(
+                        get: { store.categoriesByID[category.id]?.colorHex ?? category.colorHex },
+                        set: { newHex in
+                            var updated = store.categoriesByID[category.id] ?? category
+                            updated.colorHex = newHex
+                            store.updateCategory(updated)
+                        }
+                    )
+                )
+            }
+
+            Button {
+                selectedFilter = filter
+            } label: {
+                HStack(spacing: 6) {
+                    Text(category.name)
+                        .font(.system(size: 13.5, weight: isSelected ? .semibold : .medium))
+                        .foregroundStyle(isSelected ? Color.primary : Color.primary.opacity(0.78))
+                        .lineLimit(1)
+                    Spacer()
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.system(size: 12, weight: .medium).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(height: 34)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .harborCursor(.pointingHand)
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .frame(height: 34)
+        .background(
+            isSelected ? HarborTheme.panelBackground(colorScheme) : Color.clear,
+            in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                .strokeBorder(isSelected ? HarborTheme.border(colorScheme) : Color.clear, lineWidth: 1)
+        )
+        .contextMenu {
+            Button("Edit…") { editingCategory = category }
+            Button("Change color…") { colorPopoverCategoryID = category.id }
+            Button("Archive") {
+                if selectedFilter == .category(category.id) { selectedFilter = .haveToDo }
+                store.archiveCategory(id: category.id, archived: true)
+            }
+            Divider()
+            Button("Delete", role: .destructive) {
+                if selectedFilter == .category(category.id) { selectedFilter = .haveToDo }
+                store.deleteCategory(id: category.id)
+            }
+        }
     }
 
     private var mainListPane: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                // Header
+            VStack(alignment: .leading, spacing: 16) {
+                // Simple single-line page header (no search bar)
                 HStack(spacing: 12) {
                     Text(selectedFilter.title(categoriesByID: store.categoriesByID))
-                        .font(.system(size: 25, weight: .bold))
+                        .font(.system(size: 26, weight: .bold))
                         .tracking(-0.4)
 
                     Spacer()
@@ -219,18 +328,6 @@ public struct TasksView: View {
                         .frame(width: 140)
                     }
 
-                    HarborInputBox(height: 34) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "magnifyingglass")
-                                .font(.system(size: 12.5))
-                                .foregroundStyle(.secondary)
-                            TextField("Search", text: $searchText)
-                                .textFieldStyle(.plain)
-                                .font(.system(size: 13.5))
-                        }
-                    }
-                    .frame(width: 200)
-
                     if selectedFilter == .trash && trashCount > 0 {
                         Button("Empty Trash", role: .destructive) {
                             store.emptyTrash()
@@ -239,116 +336,157 @@ public struct TasksView: View {
                     }
                 }
 
-                // Todoist-style task composer with Date, Deadline, and colored Category chips
-                if selectedFilter != .completed && selectedFilter != .trash {
-                    TaskQuickComposer(
-                        store: store,
-                        defaultListType: selectedFilter == .wantToDo ? .wantToDo : .haveToDo,
-                        defaultCategoryID: composerDefaultCategoryID,
-                        defaultScheduledDate: selectedFilter == .today ? Calendar.current.startOfDay(for: Date()) : nil,
-                        startsExpanded: true,
-                        placeholder: "Add a task (e.g. Review notes tomorrow)..."
-                    )
-                }
-
-                // Structured panel list
+                // Clean headerless task list panel with bottom "+ Add task" footer
                 let items = filteredTasks
-                HarborPanel(
-                    title: selectedFilter.title(categoriesByID: store.categoriesByID),
-                    count: selectedFilter == .completed ? nil : items.count
-                ) {
+                VStack(alignment: .leading, spacing: 0) {
                     if selectedFilter == .completed {
                         completedHistoryContent
-                    } else if items.isEmpty {
+                    } else if items.isEmpty && !composerOpen {
                         HarborEmptyState(
                             systemImage: "checkmark.circle",
                             title: "No tasks here"
                         )
+                        .frame(minHeight: 160)
                     } else {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(items.enumerated()), id: \.element.id) { idx, task in
-                                TaskRowView(
-                                    task: task,
-                                    categoriesByID: store.categoriesByID,
-                                    labelsByID: store.labelsByID,
-                                    showListTag: showListTag,
-                                    hideTodayLabel: selectedFilter == .today,
-                                    hasLinkedEvent: linkedTaskIDs.contains(task.id),
-                                    onToggleComplete: {
-                                        store.toggleTaskCompletion(id: task.id)
-                                    },
-                                    onSelect: {
-                                        editingTask = task
-                                    },
-                                    onStartTimeBlock: {
-                                        store.startTimeBlock(
-                                            activityName: task.title,
-                                            categoryID: task.categoryID,
-                                            labelIDs: task.labelIDs,
-                                            linkedTaskID: task.id
-                                        )
-                                    },
-                                    onScheduleOnCalendar: {
-                                        schedulingTask = task
-                                    },
-                                    onSetScheduledDate: { newDate, newHasTime in
-                                        var copy = task
-                                        copy.scheduledDate = newDate
-                                        copy.scheduledHasTime = newDate != nil ? newHasTime : false
-                                        store.updateTask(copy)
-                                    },
-                                    onMoveToList: { newList in
-                                        var copy = task
-                                        copy.listType = newList
-                                        store.updateTask(copy)
-                                    },
-                                    onAssignCategory: { newCatID in
-                                        var copy = task
-                                        copy.categoryID = newCatID
-                                        store.updateTask(copy)
-                                    },
-                                    onRestore: task.isTrashed ? {
-                                        store.restoreTaskFromTrash(id: task.id)
-                                    } : nil,
-                                    onDelete: {
-                                        if task.isTrashed {
-                                            store.deleteTaskPermanently(id: task.id)
-                                        } else {
-                                            store.moveTaskToTrash(id: task.id)
-                                        }
+                        ForEach(Array(items.enumerated()), id: \.element.id) { idx, task in
+                            TaskRowView(
+                                task: task,
+                                categoriesByID: store.categoriesByID,
+                                labelsByID: store.labelsByID,
+                                showListTag: showListTag,
+                                hideTodayLabel: selectedFilter == .today,
+                                hasLinkedEvent: linkedTaskIDs.contains(task.id),
+                                onToggleComplete: {
+                                    store.toggleTaskCompletion(id: task.id)
+                                },
+                                onSelect: {
+                                    editingTask = task
+                                },
+                                onStartTimeBlock: {
+                                    store.startTimeBlock(
+                                        activityName: task.title,
+                                        categoryID: task.categoryID,
+                                        labelIDs: task.labelIDs,
+                                        linkedTaskID: task.id
+                                    )
+                                },
+                                onScheduleOnCalendar: {
+                                    schedulingTask = task
+                                },
+                                onSetScheduledDate: { newDate, newHasTime in
+                                    var copy = task
+                                    copy.scheduledDate = newDate
+                                    copy.scheduledHasTime = newDate != nil ? newHasTime : false
+                                    store.updateTask(copy)
+                                },
+                                onMoveToList: { newList in
+                                    var copy = task
+                                    copy.listType = newList
+                                    store.updateTask(copy)
+                                },
+                                onAssignCategory: { newCatID in
+                                    var copy = task
+                                    copy.categoryID = newCatID
+                                    store.updateTask(copy)
+                                },
+                                onRestore: task.isTrashed ? {
+                                    store.restoreTaskFromTrash(id: task.id)
+                                } : nil,
+                                onDelete: {
+                                    if task.isTrashed {
+                                        store.deleteTaskPermanently(id: task.id)
+                                    } else {
+                                        store.moveTaskToTrash(id: task.id)
+                                    }
+                                }
+                            )
+                            .onDrag {
+                                draggingTaskID = task.id
+                                return NSItemProvider(object: task.id.uuidString as NSString)
+                            }
+                            .onDrop(
+                                of: [UTType.text],
+                                delegate: TaskReorderDropDelegate(
+                                    targetTask: task,
+                                    tasks: items,
+                                    draggingTaskID: $draggingTaskID,
+                                    onReorder: { reordered in
+                                        store.reorderTasks(reordered)
                                     }
                                 )
-                                .padding(.horizontal, 10)
-                                .onDrag {
-                                    draggingTaskID = task.id
-                                    return NSItemProvider(object: task.id.uuidString as NSString)
-                                }
-                                .onDrop(
-                                    of: [UTType.text],
-                                    delegate: TaskReorderDropDelegate(
-                                        targetTask: task,
-                                        tasks: items,
-                                        draggingTaskID: $draggingTaskID,
-                                        onReorder: { reordered in
-                                            store.reorderTasks(reordered)
-                                        }
-                                    )
-                                )
+                            )
 
-                                if idx < items.count - 1 {
-                                    Rectangle()
-                                        .fill(HarborTheme.borderSubtle(colorScheme))
-                                        .frame(height: 1)
-                                        .padding(.leading, 50)
-                                }
+                            if idx < items.count - 1 {
+                                Rectangle()
+                                    .fill(HarborTheme.borderSubtle(colorScheme))
+                                    .frame(height: 1)
+                                    .padding(.leading, 50)
                             }
                         }
                     }
+
+                    // Bottom "+ Add task" button inside every active list
+                    if selectedFilter != .completed && selectedFilter != .trash {
+                        if !items.isEmpty || !composerOpen {
+                            Rectangle()
+                                .fill(HarborTheme.borderSubtle(colorScheme))
+                                .frame(height: 1)
+                        }
+
+                        if composerOpen {
+                            TaskQuickComposer(
+                                store: store,
+                                defaultListType: selectedFilter == .wantToDo ? .wantToDo : .haveToDo,
+                                defaultCategoryID: composerDefaultCategoryID,
+                                defaultScheduledDate: composerDefaultScheduledDate,
+                                startsExpanded: true,
+                                placeholder: "Task name (use @category or date)...",
+                                onAdded: {
+                                    // Keep composer open for rapid entry
+                                },
+                                onCancel: {
+                                    withAnimation(.easeOut(duration: 0.12)) {
+                                        composerOpen = false
+                                    }
+                                }
+                            )
+                            .padding(10)
+                            .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.55))
+                        } else {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.14)) {
+                                    composerOpen = true
+                                }
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Image(systemName: "plus")
+                                        .font(.system(size: 13.5, weight: .semibold))
+                                        .foregroundStyle(.secondary)
+                                    Text("Add task")
+                                        .font(.system(size: 14.5, weight: .medium))
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                }
+                                .padding(.horizontal, 16)
+                                .frame(height: 46)
+                                .background(HarborTheme.panelHeaderBackground(colorScheme).opacity(0.6))
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .harborCursor(.pointingHand)
+                        }
+                    }
                 }
+                .background(HarborTheme.panelBackground(colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: HarborTheme.panelRadius))
+                .overlay(
+                    RoundedRectangle(cornerRadius: HarborTheme.panelRadius)
+                        .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
+                )
             }
             .padding(.horizontal, 32)
             .padding(.vertical, 28)
-            .frame(maxWidth: 960, alignment: .leading)
+            .frame(maxWidth: 920, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
     }
@@ -358,18 +496,24 @@ public struct TasksView: View {
         return nil
     }
 
+    private var composerDefaultScheduledDate: Date? {
+        if selectedFilter == .today {
+            return Calendar.current.startOfDay(for: Date())
+        }
+        return nil
+    }
+
     @ViewBuilder
     private var completedHistoryContent: some View {
         let completedTasks = filteredTasks
-        let records = store.completionRecords.filter { rec in
-            searchText.isEmpty || rec.taskTitle.localizedCaseInsensitiveContains(searchText)
-        }
+        let records = store.completionRecords
 
         if completedTasks.isEmpty && records.isEmpty {
             HarborEmptyState(
                 systemImage: "clock.arrow.circlepath",
                 title: "No completed tasks"
             )
+            .frame(minHeight: 160)
         } else {
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(Array(completedTasks.enumerated()), id: \.element.id) { idx, task in
@@ -381,7 +525,6 @@ public struct TasksView: View {
                         onSelect: { editingTask = task },
                         onDelete: { store.moveTaskToTrash(id: task.id) }
                     )
-                    .padding(.horizontal, 10)
                     if idx < completedTasks.count - 1 {
                         Rectangle()
                             .fill(HarborTheme.borderSubtle(colorScheme))
@@ -391,6 +534,10 @@ public struct TasksView: View {
                 }
 
                 if !records.isEmpty {
+                    Rectangle()
+                        .fill(HarborTheme.borderSubtle(colorScheme))
+                        .frame(height: 1)
+
                     Text("HISTORY")
                         .font(.system(size: 11, weight: .semibold))
                         .tracking(0.5)
@@ -441,23 +588,23 @@ public struct TasksView: View {
     private var filteredTasks: [TaskItem] {
         let cal = Calendar.current
         let todayStart = cal.startOfDay(for: Date())
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
         return store.tasks.filter { task in
             let matchesFilter: Bool
             switch selectedFilter {
             case .inbox:
-                matchesFilter = task.isInbox
+                // Inbox shows every active task regardless of category or date.
+                matchesFilter = task.isActive
             case .today:
+                // Today shows tasks dated for today (including overdue).
                 guard task.isActive else { return false }
                 let dueMatch = task.dueDate.map { cal.startOfDay(for: $0) <= todayStart } ?? false
                 let schedMatch = task.scheduledDate.map { cal.startOfDay(for: $0) <= todayStart } ?? false
                 matchesFilter = dueMatch || schedMatch
             case .upcoming:
+                // Upcoming shows every dated active task.
                 guard task.isActive else { return false }
-                let futureDue = task.dueDate.map { cal.startOfDay(for: $0) > todayStart } ?? false
-                let futureSched = task.scheduledDate.map { cal.startOfDay(for: $0) > todayStart } ?? false
-                matchesFilter = futureDue || futureSched
+                matchesFilter = task.scheduledDate != nil || task.dueDate != nil
             case .haveToDo:
                 matchesFilter = task.isActive && task.listType == .haveToDo
             case .wantToDo:
@@ -473,12 +620,6 @@ public struct TasksView: View {
 
             if let labelFilterID, !task.labelIDs.contains(labelFilterID) {
                 return false
-            }
-
-            if !query.isEmpty {
-                let inTitle = task.title.localizedCaseInsensitiveContains(query)
-                let inNotes = task.notes.localizedCaseInsensitiveContains(query)
-                guard inTitle || inNotes else { return false }
             }
             return true
         }
@@ -496,18 +637,18 @@ public struct TasksView: View {
         }
     }
 
-    private var inboxCount: Int { store.tasks.filter(\.isInbox).count }
+    private var inboxCount: Int { store.tasks.filter(\.isActive).count }
     private var todayCount: Int {
-        TodayPlanner.tasksForTodayList(tasks: store.tasks, includeWantToDo: true).count
-    }
-    private var upcomingCount: Int {
         let todayStart = Calendar.current.startOfDay(for: Date())
         return store.tasks.filter { task in
             guard task.isActive else { return false }
-            let futureDue = task.dueDate.map { Calendar.current.startOfDay(for: $0) > todayStart } ?? false
-            let futureSched = task.scheduledDate.map { Calendar.current.startOfDay(for: $0) > todayStart } ?? false
-            return futureDue || futureSched
+            let dueMatch = task.dueDate.map { Calendar.current.startOfDay(for: $0) <= todayStart } ?? false
+            let schedMatch = task.scheduledDate.map { Calendar.current.startOfDay(for: $0) <= todayStart } ?? false
+            return dueMatch || schedMatch
         }.count
+    }
+    private var upcomingCount: Int {
+        store.tasks.filter { $0.isActive && ($0.scheduledDate != nil || $0.dueDate != nil) }.count
     }
     private func listCount(_ list: TaskListType) -> Int {
         store.tasks.filter { $0.isActive && $0.listType == list }.count

@@ -108,8 +108,8 @@ public enum NaturalDateParser {
         } else if let result = matchFirst(#"\btomorrow\b|\btmrw\b"#, in: text) {
             matchedDate = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: referenceDate))
             text = removing(result.range, from: text)
-        } else if let result = matchFirst(#"\bin\s+(\d+)\s+(day|days|week|weeks)\b"#, in: text),
-                  let amount = Int(result.group(1, in: text)) {
+        } else if let result = matchFirst(#"\bin\s+(a|an|one|two|three|four|five|six|seven|eight|nine|ten|\d+)\s+(day|days|week|weeks)\b"#, in: text),
+                  let amount = parseCountToken(result.group(1, in: text)) {
             let unit = result.group(2, in: text).lowercased()
             let days = unit.hasPrefix("week") ? amount * 7 : amount
             matchedDate = calendar.date(byAdding: .day, value: days, to: calendar.startOfDay(for: referenceDate))
@@ -243,6 +243,18 @@ public enum NaturalDateParser {
         var copy = string
         copy.replaceSubrange(swiftRange, with: " ")
         return copy
+    }
+
+    private static let numberWords: [String: Int] = [
+        "a": 1, "an": 1, "one": 1,
+        "two": 2, "three": 3, "four": 4, "five": 5,
+        "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10
+    ]
+
+    private static func parseCountToken(_ token: String) -> Int? {
+        let lower = token.lowercased()
+        if let value = Int(lower), value > 0 { return value }
+        return numberWords[lower]
     }
 
     private static func collapseWhitespace(_ string: String) -> String {

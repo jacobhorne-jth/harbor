@@ -55,4 +55,15 @@ struct NaturalDateParserTests {
         #expect(parsed.scheduledDate == nil)
         #expect(parsed.recurrence == nil)
     }
+
+    @Test func parsesRelativeWordDayOffsets() {
+        let ref = date(2026, 12, 20) // Sunday
+        let twoDays = NaturalDateParser.parse("Follow up in two days", referenceDate: ref, calendar: calendar)
+        #expect(twoDays.title == "Follow up")
+        #expect(twoDays.scheduledDate == date(2026, 12, 22, hour: 0, minute: 0))
+
+        let oneWeek = NaturalDateParser.parse("Review budget in a week", referenceDate: ref, calendar: calendar)
+        #expect(oneWeek.title == "Review budget")
+        #expect(oneWeek.scheduledDate == date(2026, 12, 27, hour: 0, minute: 0))
+    }
 }

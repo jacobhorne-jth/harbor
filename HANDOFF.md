@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 37 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 38 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -49,6 +49,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 - Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
 - Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
 - Fixed a 99% CPU launch hang caused by `TimelineView(.periodic)` inside `MenuBarExtra`'s `label:` triggering a synchronous `MenuBarExtraController.updateButton` layout loop on macOS 27.2; replaced it with a lightweight `1s` `.task` ticker and plain monospaced timer text.
+- Moved category creation and management out of `SidebarView` into `TasksView`'s scrollable `CATEGORIES` sidebar section (`+` button, clickable color dots, right-click Edit/Color/Archive/Delete), removed the search bar and redundant inner panel header from `TasksView`, anchored `+ Add task` at the bottom of every active list (auto-defaulting category/date per filter, leaving `Have to Do` uncategorized), added `@category` autocomplete and `in two days` / `in a week` parsing (`NaturalDateParserTests`), updated `Inbox` (all active), `Today` (dated <= today), and `Upcoming` (all dated), and applied unified Todoist date colors (overdue red, today green, tomorrow amber, 2+ days purple) via `HarborTheme.taskDateColor`.
 - Switched `TodayView`'s `Schedule` panel to solid duration-weighted calendar event blocks matching true category colors with crisp `#131418` dark ink, `NOW` highlight ring, single-line timestamps, and click-to-open `EventQuickCard`.
 - Upgraded `HarborCursor` to WindowServer-backed SwiftUI `.pointerStyle` on macOS 15+ (`.grabIdle`, `.grabActive`, `.frameResize`, `.link`) with `NSTrackingArea` fallback on macOS 14; elevated active drag/resize/draft day columns above neighbors in `TimeGridView`, separated `onTapGesture` from `DragGesture(minimumDistance: 4)` for empty slots, and added top/bottom resize handles to draft `previewTile` events.
 - Removed task priority UI (`TaskQuickComposer`, `TaskEditorView`, `TaskRowView`, `TasksView`, `TodayView`, `QuickAddSheet`, `MenuBarPopoverView`) so tasks stay organized solely by `Have to Do` / `Want to Do` (`Today` remains `Have to Do` only; Wish List priority stays intact).

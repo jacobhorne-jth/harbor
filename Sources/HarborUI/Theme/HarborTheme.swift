@@ -191,6 +191,26 @@ public enum HarborTheme {
         #endif
     }
 
+    /// Unified Todoist-style date colors: overdue red, today green, tomorrow amber, 2+ days purple.
+    public static func taskDateColor(
+        for date: Date,
+        reference: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Color {
+        let dayStart = calendar.startOfDay(for: date)
+        let todayStart = calendar.startOfDay(for: reference)
+        if dayStart < todayStart {
+            return Color(red: 0.937, green: 0.267, blue: 0.267) // #EF4444 red
+        }
+        if dayStart == todayStart {
+            return Color(red: 0.133, green: 0.773, blue: 0.369) // #22C55E green
+        }
+        if let tomorrowStart = calendar.date(byAdding: .day, value: 1, to: todayStart), dayStart == tomorrowStart {
+            return Color(red: 0.961, green: 0.620, blue: 0.043) // #F59E0B yellow/amber
+        }
+        return Color(red: 0.545, green: 0.361, blue: 0.965) // #8B5CF6 purple
+    }
+
     public static func priorityColor(for priority: TaskPriority) -> Color {
         switch priority {
         case .high: return overdueColor

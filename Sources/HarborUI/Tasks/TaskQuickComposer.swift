@@ -102,9 +102,44 @@ public struct TaskQuickComposer: View {
                 .textFieldStyle(.plain)
                 .font(.system(size: 15, weight: .medium))
                 .focused($inputFocused)
-                .onSubmit(submit)
+                .onSubmit(handleSubmit)
                 .padding(.horizontal, 14)
                 .padding(.top, 12)
+
+            // Inline @category autocomplete strip (Todoist-style)
+            if let query = activeMentionQuery {
+                let matches = matchingCategories(for: query)
+                if !matches.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(matches) { cat in
+                                Button {
+                                    applyMentionCategory(cat)
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle()
+                                            .fill(Color(harborHex: cat.colorHex))
+                                            .frame(width: 8, height: 8)
+                                        Text(cat.name)
+                                            .font(.system(size: 12, weight: .semibold))
+                                            .foregroundStyle(.primary)
+                                    }
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 5)
+                                    .background(Color(harborHex: cat.colorHex).opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .strokeBorder(Color(harborHex: cat.colorHex).opacity(0.55), lineWidth: 1)
+                                    )
+                                }
+                                .buttonStyle(.plain)
+                                .harborCursor(.pointingHand)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                }
+            }
 
             // Todoist-style quick metadata chips
             HStack(spacing: 7) {
@@ -162,13 +197,28 @@ public struct TaskQuickComposer: View {
                     )
                 }
 
-                // Colored Category chip
-                CategoryPicker(
-                    store: store,
-                    selection: $categoryID,
-                    noneTitle: "Category",
-                    style: .borderless
-                )
+                // Colored Category chip (with quick clear ×)
+                HStack(spacing: 2) {
+                    CategoryPicker(
+                        store: store,
+                        selection: $categoryID,
+                        noneTitle: "Category",
+                        style: .borderless
+                    )
+                    if categoryID != nil {
+                        Button {
+                            categoryID = nil
+                        } label: {
+                            Image(systemName: "xmark")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(.secondary)
+                                .padding(.trailing, 5)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
+                    }
+                }
                 .padding(.horizontal, 4)
                 .frame(height: 28)
                 .background(
@@ -302,18 +352,41 @@ public struct TaskQuickComposer: View {
     }
 
     private func dateTint(for date: Date) -> Color {
-        let cal = Calendar.current
-        if cal.isDate(date, inSameDayAs: referenceDate) {
-            return Color(red: 0.13, green: 0.77, blue: 0.37)
+        HarborTheme.taskDateColor(for: date, reference: referenceDate)
+    }
+
+    private var activeMentionQuery: String? {
+        guard let atIndex = title.lastIndex(of: "@") else { return nil }
+        if atIndex > title.startIndex {
+            let prev = title[title.index(before: atIndex)]
+            if !prev.isWhitespace { return nil }
         }
-        if let tomorrow = cal.date(byAdding: .day, value: 1, to: referenceDate),
-           cal.isDate(date, inSameDayAs: tomorrow) {
-            return Color(red: 0.96, green: 0.62, blue: 0.04)
+        let after = title[title.index(after: atIndex)...]
+        if after.contains(" ") { return nil }
+        return String(after)
+    }
+
+    private func matchingCategories(for query: String) -> [HarborCategory] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return store.activeCategories }
+        return store.activeCategories.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    private func applyMentionCategory(_ category: HarborCategory) {
+        categoryID = category.id
+        if let atIndex = title.lastIndex(of: "@") {
+            let prefix = title[..<atIndex].trimmingCharacters(in: .whitespaces)
+            title = prefix.isEmpty ? "" : "\(prefix) "
         }
-        if cal.startOfDay(for: date) < cal.startOfDay(for: referenceDate) {
-            return HarborTheme.overdueColor
+        inputFocused = true
+    }
+
+    private func handleSubmit() {
+        if let query = activeMentionQuery, !query.isEmpty, let first = matchingCategories(for: query).first {
+            applyMentionCategory(first)
+            return
         }
-        return Color(red: 0.55, green: 0.36, blue: 0.96)
+        submit()
     }
 
     private func resetDefaults() {

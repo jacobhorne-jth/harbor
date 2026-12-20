@@ -117,7 +117,7 @@ public struct TaskRowView: View {
                 if hasMetadataRow {
                     HStack(spacing: 12) {
                         if let scheduled = task.scheduledDate, let text = scheduledDisplayText(scheduled) {
-                            let isPast = !task.isCompleted && Calendar.current.startOfDay(for: scheduled) < Calendar.current.startOfDay(for: nowReference)
+                            let dateColor = HarborTheme.taskDateColor(for: scheduled, reference: nowReference)
                             if let onSetScheduledDate {
                                 Button {
                                     showingDatePopover = true
@@ -126,9 +126,9 @@ public struct TaskRowView: View {
                                         Image(systemName: "calendar")
                                             .font(.system(size: 11))
                                         Text(text)
-                                            .font(.system(size: 12.5))
+                                            .font(.system(size: 12.5, weight: .medium))
                                     }
-                                    .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
+                                    .foregroundStyle(task.isCompleted ? Color.secondary : dateColor)
                                     .contentShape(Rectangle())
                                 }
                                 .buttonStyle(.plain)
@@ -152,21 +152,21 @@ public struct TaskRowView: View {
                                     Image(systemName: "calendar")
                                         .font(.system(size: 11))
                                     Text(text)
-                                        .font(.system(size: 12.5))
+                                        .font(.system(size: 12.5, weight: .medium))
                                 }
-                                .foregroundStyle(isPast ? HarborTheme.overdueColor : .secondary)
+                                .foregroundStyle(task.isCompleted ? Color.secondary : dateColor)
                             }
                         }
 
                         if let due = task.dueDate {
-                            let isOverdue = !task.isCompleted && Calendar.current.startOfDay(for: due) < Calendar.current.startOfDay(for: nowReference)
+                            let dueColor = HarborTheme.taskDateColor(for: due, reference: nowReference)
                             HStack(spacing: 4) {
                                 Image(systemName: "flag")
                                     .font(.system(size: 11))
                                 Text(dueDisplayText(due))
-                                    .font(.system(size: 12.5))
+                                    .font(.system(size: 12.5, weight: .medium))
                             }
-                            .foregroundStyle(isOverdue ? HarborTheme.overdueColor : HarborTheme.warningColor)
+                            .foregroundStyle(task.isCompleted ? Color.secondary : dueColor)
                         }
 
                         if let catID = task.categoryID, let category = categoriesByID[catID] {
