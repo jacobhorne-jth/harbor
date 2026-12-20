@@ -6,6 +6,7 @@ import HarborUI
 @main
 struct HarborApp: App {
     @State private var store: HarborStore
+    @State private var menuBarTickDate: Date = Date()
     @Environment(\.openWindow) private var openWindow
 
     init() {
@@ -23,6 +24,15 @@ struct HarborApp: App {
             ContentView(store: store)
                 .frame(minWidth: 1080, minHeight: 700)
                 .preferredColorScheme(store.settings.appearanceMode.colorScheme)
+                .task(id: store.activeTimeBlock?.id) {
+                    menuBarTickDate = Date()
+                    guard store.activeTimeBlock != nil else { return }
+                    while !Task.isCancelled {
+                        try? await Task.sleep(for: .seconds(1))
+                        guard !Task.isCancelled, store.activeTimeBlock != nil else { break }
+                        menuBarTickDate = Date()
+                    }
+                }
         }
         .defaultSize(width: 1440, height: 860)
         .commands {
@@ -96,13 +106,9 @@ struct HarborApp: App {
             )
         } label: {
             if let active = store.activeTimeBlock {
-                TimelineView(.periodic(from: .now, by: 1)) { context in
-                    let elapsed = TimeBlockAnalytics.formatElapsedTimer(active.rawElapsedSeconds(now: context.date))
-                    HStack(spacing: 4) {
-                        Image(systemName: "record.circle")
-                        Text(elapsed).monospacedDigit()
-                    }
-                }
+                let elapsed = TimeBlockAnalytics.formatElapsedTimer(active.rawElapsedSeconds(now: menuBarTickDate))
+                Text(elapsed)
+                    .monospacedDigit()
             } else {
                 Image(systemName: "clock")
             }
