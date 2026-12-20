@@ -705,6 +705,13 @@ public final class HarborStore {
         }
     }
 
+    public func saveHabitEntry(_ entry: HabitEntry) {
+        persist {
+            try repository.saveHabitEntry(entry)
+            habitEntries = try repository.fetchHabitEntries()
+        }
+    }
+
     public func logHabitDay(
         habitID: UUID,
         date: Date,

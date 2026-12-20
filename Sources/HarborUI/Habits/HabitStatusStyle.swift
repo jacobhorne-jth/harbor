@@ -55,6 +55,8 @@ public struct HabitDaySquare: View {
     public let isToday: Bool
     public let action: () -> Void
     public var onMarkDone: (() -> Void)? = nil
+    public var onMarkMissed: (() -> Void)? = nil
+    public var onEditEntry: (() -> Void)? = nil
     public var onToggleSkip: (() -> Void)? = nil
     public var onClear: (() -> Void)? = nil
 
@@ -67,6 +69,8 @@ public struct HabitDaySquare: View {
         isToday: Bool = false,
         action: @escaping () -> Void,
         onMarkDone: (() -> Void)? = nil,
+        onMarkMissed: (() -> Void)? = nil,
+        onEditEntry: (() -> Void)? = nil,
         onToggleSkip: (() -> Void)? = nil,
         onClear: (() -> Void)? = nil
     ) {
@@ -78,6 +82,8 @@ public struct HabitDaySquare: View {
         self.isToday = isToday
         self.action = action
         self.onMarkDone = onMarkDone
+        self.onMarkMissed = onMarkMissed
+        self.onEditEntry = onEditEntry
         self.onToggleSkip = onToggleSkip
         self.onClear = onClear
     }
@@ -141,11 +147,22 @@ public struct HabitDaySquare: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
         .help(tooltipText)
         .contextMenu {
+            if let onEditEntry {
+                Button("Edit entry…") {
+                    onEditEntry()
+                }
+            }
             if let onMarkDone, status != .completed {
                 Button("Mark Done") {
                     onMarkDone()
+                }
+            }
+            if let onMarkMissed, status != .missed {
+                Button("Mark Missed") {
+                    onMarkMissed()
                 }
             }
             if let onToggleSkip {
@@ -154,6 +171,7 @@ public struct HabitDaySquare: View {
                 }
             }
             if let onClear {
+                Divider()
                 Button("Clear Entry") {
                     onClear()
                 }

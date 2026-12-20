@@ -84,4 +84,21 @@ struct HabitTests {
         let tombstones = try repo.fetchTombstones()
         #expect(tombstones.contains { $0.entityType == "habit" && $0.recordID == habit.id })
     }
+
+    @Test @MainActor func backfillingMissedPastDayRestoresStreakAndRateLive() throws {
+        let cal = makeCalendar()
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 19, hour: 9))!
+        let repo = try HarborRepository.openInMemory()
+        let store = HarborStore(repository: repo)
+        let habit = store.createHabit(name: "Journal", kind: .boolean, createdAt: day(-5, from: now, calendar: cal))!
+
+        // Logged days -3 and -2, forgot -1 (yesterday)
+        store.logHabitDay(habitID: habit.id, date: day(-3, from: now, calendar: cal), value: 1, calendar: cal)
+        store.logHabitDay(habitID: habit.id, date: day(-2, from: now, calendar: cal), value: 1, calendar: cal)
+        #expect(HabitAnalytics.currentStreak(for: habit, entries: store.habitEntries(for: habit.id), now: now, calendar: cal) == 0)
+
+        // Go back the next morning and log yesterday (-1) -> streak jumps immediately to 3!
+        store.logHabitDay(habitID: habit.id, date: day(-1, from: now, calendar: cal), value: 1, calendar: cal)
+        #expect(HabitAnalytics.currentStreak(for: habit, entries: store.habitEntries(for: habit.id), now: now, calendar: cal) == 3)
+    }
 }

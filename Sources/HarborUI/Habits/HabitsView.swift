@@ -22,8 +22,10 @@ public struct HabitsView: View {
     private let nowReference: Date?
 
     @State private var range: HabitsRange = .twoWeeks
+    @State private var periodOffset: Int = 0
     @State private var showingNewHabit = false
     @State private var editingHabit: Habit? = nil
+    @State private var editingEntryTarget: HabitDayEditTarget? = nil
 
     public init(store: HarborStore, nowReference: Date? = nil) {
         self.store = store
@@ -33,7 +35,8 @@ public struct HabitsView: View {
     public var body: some View {
         let now = nowReference ?? Date()
         let cal = Calendar.current
-        let days = HabitAnalytics.recentDays(count: range.dayCount, endingAt: now, calendar: cal)
+        let endDay = cal.date(byAdding: .day, value: periodOffset * range.dayCount, to: cal.startOfDay(for: now)) ?? now
+        let days = HabitAnalytics.recentDays(count: range.dayCount, endingAt: endDay, calendar: cal)
         let active = store.activeHabits
 
         ScrollView {
@@ -115,13 +118,51 @@ public struct HabitsView: View {
         .sheet(item: $editingHabit) { habit in
             HabitEditorSheet(store: store, habit: habit)
         }
+        .sheet(item: $editingEntryTarget) { target in
+            HabitDayEditorSheet(store: store, habit: target.habit, date: target.date)
+        }
     }
 
     private var header: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Text("Habits")
                 .font(.system(size: 27, weight: .bold))
                 .tracking(-0.5)
+
+            if periodOffset < 0 {
+                Button("Today") {
+                    periodOffset = 0
+                }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+            }
+
+            HStack(spacing: 2) {
+                Button {
+                    periodOffset -= 1
+                } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+                .help("Previous period")
+
+                Button {
+                    periodOffset = min(0, periodOffset + 1)
+                } label: {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(periodOffset < 0 ? Color.primary : Color.secondary.opacity(0.35))
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(periodOffset >= 0)
+                .harborCursor(periodOffset < 0 ? .pointingHand : .arrow)
+                .help("Next period")
+            }
 
             Spacer()
 
@@ -130,6 +171,9 @@ public struct HabitsView: View {
                 selection: $range,
                 title: { $0.rawValue }
             )
+            .onChange(of: range) { _, _ in
+                periodOffset = 0
+            }
 
             Button {
                 showingNewHabit = true
@@ -285,7 +329,13 @@ public struct HabitsView: View {
                             store.cycleHabitDay(habitID: habit.id, date: day, now: now, calendar: calendar)
                         },
                         onMarkDone: {
-                            store.logHabitDay(habitID: habit.id, date: day, value: habit.targetValue, calendar: calendar)
+                            store.logHabitDay(habitID: habit.id, date: day, value: habit.targetValue, isSkipped: false, isFailed: false, calendar: calendar)
+                        },
+                        onMarkMissed: habit.kind == .avoidance ? {
+                            store.logHabitDay(habitID: habit.id, date: day, value: 0, isSkipped: false, isFailed: true, calendar: calendar)
+                        } : nil,
+                        onEditEntry: {
+                            editingEntryTarget = HabitDayEditTarget(habit: habit, date: day)
                         },
                         onToggleSkip: {
                             store.toggleSkipHabitDay(habitID: habit.id, date: day, calendar: calendar)
@@ -324,5 +374,141 @@ public struct HabitsView: View {
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)
+    }
+}
+
+private struct HabitDayEditTarget: Identifiable {
+    var id: String { "\(habit.id.uuidString)_\(HabitAnalytics.dayKey(for: date))" }
+    let habit: Habit
+    let date: Date
+}
+
+private struct HabitDayEditorSheet: View {
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dismiss) private var dismiss
+    @Bindable var store: HarborStore
+    let habit: Habit
+    let date: Date
+
+    @State private var valueText: String
+    @State private var isSkipped: Bool
+    @State private var isFailed: Bool
+    @State private var notes: String
+
+    init(store: HarborStore, habit: Habit, date: Date) {
+        self.store = store
+        self.habit = habit
+        self.date = date
+        let key = HabitAnalytics.dayKey(for: date)
+        let existing = store.habitEntries.first { $0.habitID == habit.id && $0.dayKey == key }
+        let val = existing?.value ?? 0
+        self._valueText = State(initialValue: val == 0 ? "" : HabitDaySquare.formatNumber(val))
+        self._isSkipped = State(initialValue: existing?.isSkipped ?? false)
+        self._isFailed = State(initialValue: existing?.isFailed ?? false)
+        self._notes = State(initialValue: existing?.notes ?? "")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(habit.name)
+                    .font(.system(size: 16.5, weight: .semibold))
+                Text(HarborTheme.fullDayFormatter.string(from: date))
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(.secondary)
+            }
+
+            if habit.kind.usesIncrementalValue {
+                VStack(alignment: .leading, spacing: 6) {
+                    let targetStr = HabitDaySquare.formatNumber(habit.targetValue)
+                    let label = habit.unit.isEmpty ? "Value (target \(targetStr))" : "Value (target \(targetStr) \(habit.unit))"
+                    Text(label)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    HarborInputBox(height: 38) {
+                        TextField("0", text: $valueText)
+                            .textFieldStyle(.plain)
+                            .font(.system(size: 14).monospacedDigit())
+                    }
+                }
+            }
+
+            HStack(spacing: 8) {
+                Button("Done") {
+                    isSkipped = false
+                    isFailed = false
+                    if habit.kind.usesIncrementalValue {
+                        valueText = HabitDaySquare.formatNumber(habit.targetValue)
+                    } else if habit.kind != .avoidance {
+                        valueText = "1"
+                    }
+                }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+
+                Button("Rest / Skip") {
+                    isSkipped = true
+                    isFailed = false
+                    valueText = ""
+                }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+
+                if habit.kind == .avoidance {
+                    Button("Slipped") {
+                        isSkipped = false
+                        isFailed = true
+                        valueText = ""
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Notes")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(.secondary)
+                HarborInputBox(height: nil) {
+                    TextField("Optional", text: $notes, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13.5))
+                        .lineLimit(2...4)
+                }
+            }
+
+            HStack {
+                Button("Clear") {
+                    store.clearHabitDay(habitID: habit.id, date: date)
+                    dismiss()
+                }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+
+                Spacer()
+
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(HarborSecondaryButtonStyle())
+
+                Button("Save") {
+                    let parsed = Double(valueText.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0
+                    let key = HabitAnalytics.dayKey(for: date)
+                    let existing = store.habitEntries.first { $0.habitID == habit.id && $0.dayKey == key }
+                    let entry = HabitEntry(
+                        id: existing?.id ?? UUID(),
+                        habitID: habit.id,
+                        dayKey: key,
+                        value: isSkipped || isFailed ? 0 : max(0, parsed),
+                        isSkipped: isSkipped,
+                        isFailed: isFailed,
+                        notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+                        updatedAt: Date()
+                    )
+                    store.saveHabitEntry(entry)
+                    dismiss()
+                }
+                .buttonStyle(HarborPrimaryButtonStyle())
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(24)
+        .frame(width: 390)
+        .background(HarborTheme.panelBackground(colorScheme))
     }
 }
