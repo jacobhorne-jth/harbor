@@ -42,7 +42,7 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 - Replaced `TodayView`'s fixed `minHeight: 520` `GeometryReader` wrapper with viewport-bounded panels using `ViewThatFits` + internal `ScrollView` so both `Tasks` and `Schedule` hug short lists tightly while scrolling smoothly with pinned headers and `+ Add a task...` footer on long lists (stacking in a single vertical `ScrollView` on narrow widths).
 - Added `today-overflow-light.png` and `today-overflow-dark.png` snapshot renders (18 tasks, 15 events) to `HarborSnapshot`.
-- Switched `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` background to high-contrast warm off-white (`#F2F1EC`) with soft drop shadow and dead-centered cabinet artwork `(512.0, 512.5)` to pop edge-to-edge on the dark Dock.
+- Restored `Assets/AppIcon-1024.png` and `Assets/AppIcon.icns` to the original dark slate background (`#242B35`), scaled cleanly from the high-resolution source with a smaller centered filing cabinet (`55.6% × 63.6%`, center `(510.5, 511.5)`).
 - Unified calendar hour ticks and horizontal grid lines into a single path per hour in `TimeGridView` and aligned day-header ticks via shared `colWidth` overlay math.
 - Removed the `PT` timezone abbreviation label from the calendar week header gutter.
 
