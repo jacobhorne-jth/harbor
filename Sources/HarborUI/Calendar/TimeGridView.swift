@@ -72,13 +72,8 @@ public struct TimeGridView: View {
             VStack(spacing: 0) {
                 // Day header row — locked to the exact width of scrollable day columns
                 HStack(alignment: .bottom, spacing: 0) {
-                    Text(shortTimeZoneLabel)
-                        .font(.system(size: 10.5, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: gutterWidth - tickWidth - 6, alignment: .trailing)
-                        .padding(.trailing, tickWidth + 6)
-                        .padding(.bottom, 6)
-                        .frame(width: gutterWidth, alignment: .trailing)
+                    Color.clear
+                        .frame(width: gutterWidth, height: 1)
 
                     HStack(alignment: .bottom, spacing: 0) {
                         ForEach(Array(days.enumerated()), id: \.offset) { _, day in
@@ -637,17 +632,6 @@ public struct TimeGridView: View {
         let nsBase = NSColor(base).usingColorSpace(.sRGB) ?? .systemBlue
         let blended = nsBase.blended(withFraction: mixAmount, of: .white) ?? nsBase
         return Color(nsColor: isPast ? blended.withAlphaComponent(0.78) : blended)
-    }
-
-    private var shortTimeZoneLabel: String {
-        let abbr = TimeZone.current.abbreviation(for: nowReference) ?? ""
-        switch abbr {
-        case "PST", "PDT": return "PT"
-        case "EST", "EDT": return "ET"
-        case "CST", "CDT": return "CT"
-        case "MST", "MDT": return "MT"
-        default: return abbr.isEmpty ? "GMT" : abbr
-        }
     }
 
     private func compactTimeRange(start: Date, end: Date) -> String {
