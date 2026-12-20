@@ -1,0 +1,436 @@
+import Foundation
+
+public final class HarborRepository {
+    public let database: SQLiteDatabase
+    private let encoder = JSONEncoder()
+    private let decoder = JSONDecoder()
+
+    public init(database: SQLiteDatabase) throws {
+        self.database = database
+        try DatabaseMigrations.apply(to: database)
+    }
+
+    public static func defaultDatabasePath() -> String {
+        let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? URL(fileURLWithPath: NSTemporaryDirectory())
+        return appSupport
+            .appendingPathComponent("Harbor", isDirectory: true)
+            .appendingPathComponent("harbor.sqlite")
+            .path
+    }
+
+    public static func openDefault() throws -> HarborRepository {
+        let db = try SQLiteDatabase(path: defaultDatabasePath())
+        return try HarborRepository(database: db)
+    }
+
+    public static func openInMemory() throws -> HarborRepository {
+        let db = try SQLiteDatabase(path: ":memory:")
+        return try HarborRepository(database: db)
+    }
+
+    // MARK: - Categories
+
+    public func fetchCategories() throws -> [HarborCategory] {
+        try database.query("""
+            SELECT id, name, color_hex, sort_order, is_archived, created_at
+            FROM categories
+            ORDER BY sort_order ASC, name COLLATE NOCASE ASC;
+        """) { row in
+            HarborCategory(
+                id: row.uuid(0) ?? UUID(),
+                name: row.string(1) ?? "",
+                colorHex: row.string(2) ?? "#64748B",
+                sortOrder: row.int(3) ?? 0,
+                isArchived: row.bool(4),
+                createdAt: row.date(5) ?? Date()
+            )
+        }
+    }
+
+    public func saveCategory(_ category: HarborCategory) throws {
+        try database.run("""
+            INSERT INTO categories (id, name, color_hex, sort_order, is_archived, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                color_hex = excluded.color_hex,
+                sort_order = excluded.sort_order,
+                is_archived = excluded.is_archived;
+        """, bindings: [
+            .uuid(category.id),
+            .text(category.name),
+            .text(HexColorParser.normalize(category.colorHex)),
+            .integer(Int64(category.sortOrder)),
+            .bool(category.isArchived),
+            .date(category.createdAt)
+        ])
+    }
+
+    public func deleteCategory(id: UUID) throws {
+        try database.transaction {
+            try database.run("UPDATE tasks SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
+            try database.run("UPDATE calendar_events SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
+            try database.run("UPDATE time_blocks SET category_id = NULL WHERE category_id = ?;", bindings: [.uuid(id)])
+            try database.run("DELETE FROM categories WHERE id = ?;", bindings: [.uuid(id)])
+        }
+    }
+
+    // MARK: - Labels
+
+    public func fetchLabels() throws -> [HarborLabel] {
+        try database.query("""
+            SELECT id, name, color_hex, created_at
+            FROM labels
+            ORDER BY name COLLATE NOCASE ASC;
+        """) { row in
+            HarborLabel(
+                id: row.uuid(0) ?? UUID(),
+                name: row.string(1) ?? "",
+                colorHex: row.string(2) ?? "#64748B",
+                createdAt: row.date(3) ?? Date()
+            )
+        }
+    }
+
+    public func saveLabel(_ label: HarborLabel) throws {
+        try database.run("""
+            INSERT INTO labels (id, name, color_hex, created_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                color_hex = excluded.color_hex;
+        """, bindings: [
+            .uuid(label.id),
+            .text(label.name),
+            .text(HexColorParser.normalize(label.colorHex)),
+            .date(label.createdAt)
+        ])
+    }
+
+    public func deleteLabel(id: UUID) throws {
+        try database.transaction {
+            let tasks = try fetchTasks()
+            for var task in tasks where task.labelIDs.contains(id) {
+                task.labelIDs.removeAll { $0 == id }
+                try saveTask(task)
+            }
+            let events = try fetchEvents()
+            for var event in events where event.labelIDs.contains(id) {
+                event.labelIDs.removeAll { $0 == id }
+                try saveEvent(event)
+            }
+            let blocks = try fetchTimeBlocks()
+            for var block in blocks where block.labelIDs.contains(id) {
+                block.labelIDs.removeAll { $0 == id }
+                try saveTimeBlock(block)
+            }
+            try database.run("DELETE FROM labels WHERE id = ?;", bindings: [.uuid(id)])
+        }
+    }
+
+    // MARK: - Tasks
+
+    public func fetchTasks() throws -> [TaskItem] {
+        try database.query("""
+            SELECT id, title, notes, list_type, category_id, label_ids_json,
+                   scheduled_date, scheduled_has_time, due_date, due_has_time,
+                   recurrence_json, priority, subtasks_json, sort_order,
+                   completed_at, deleted_at, created_at, updated_at
+            FROM tasks
+            ORDER BY sort_order ASC, created_at ASC;
+        """) { row in
+            TaskItem(
+                id: row.uuid(0) ?? UUID(),
+                title: row.string(1) ?? "",
+                notes: row.string(2) ?? "",
+                listType: TaskListType(rawValue: row.string(3) ?? "") ?? .haveToDo,
+                categoryID: row.uuid(4),
+                labelIDs: self.decodeJSON([UUID].self, from: row.string(5)) ?? [],
+                scheduledDate: row.date(6),
+                scheduledHasTime: row.bool(7),
+                dueDate: row.date(8),
+                dueHasTime: row.bool(9),
+                recurrence: self.decodeJSON(RecurrenceRule.self, from: row.string(10)),
+                priority: TaskPriority(rawValue: row.int(11) ?? 0) ?? .none,
+                subtasks: self.decodeJSON([TaskSubtask].self, from: row.string(12)) ?? [],
+                sortOrder: row.int(13) ?? 0,
+                completedAt: row.date(14),
+                deletedAt: row.date(15),
+                createdAt: row.date(16) ?? Date(),
+                updatedAt: row.date(17) ?? Date()
+            )
+        }
+    }
+
+    public func saveTask(_ task: TaskItem) throws {
+        try database.run("""
+            INSERT INTO tasks (
+                id, title, notes, list_type, category_id, label_ids_json,
+                scheduled_date, scheduled_has_time, due_date, due_has_time,
+                recurrence_json, priority, subtasks_json, sort_order,
+                completed_at, deleted_at, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                notes = excluded.notes,
+                list_type = excluded.list_type,
+                category_id = excluded.category_id,
+                label_ids_json = excluded.label_ids_json,
+                scheduled_date = excluded.scheduled_date,
+                scheduled_has_time = excluded.scheduled_has_time,
+                due_date = excluded.due_date,
+                due_has_time = excluded.due_has_time,
+                recurrence_json = excluded.recurrence_json,
+                priority = excluded.priority,
+                subtasks_json = excluded.subtasks_json,
+                sort_order = excluded.sort_order,
+                completed_at = excluded.completed_at,
+                deleted_at = excluded.deleted_at,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(task.id),
+            .text(task.title),
+            .text(task.notes),
+            .text(task.listType.rawValue),
+            .uuid(task.categoryID),
+            .text(encodeJSON(task.labelIDs) ?? "[]"),
+            .date(task.scheduledDate),
+            .bool(task.scheduledHasTime),
+            .date(task.dueDate),
+            .bool(task.dueHasTime),
+            task.recurrence.flatMap(encodeJSON).map(SQLiteValue.text) ?? .null,
+            .integer(Int64(task.priority.rawValue)),
+            .text(encodeJSON(task.subtasks) ?? "[]"),
+            .integer(Int64(task.sortOrder)),
+            .date(task.completedAt),
+            .date(task.deletedAt),
+            .date(task.createdAt),
+            .date(task.updatedAt)
+        ])
+    }
+
+    public func deleteTaskPermanently(id: UUID) throws {
+        try database.run("DELETE FROM tasks WHERE id = ?;", bindings: [.uuid(id)])
+    }
+
+    // MARK: - Task Completion Records
+
+    public func fetchCompletionRecords() throws -> [TaskCompletionRecord] {
+        try database.query("""
+            SELECT id, task_id, task_title, category_id, completed_at
+            FROM task_completion_records
+            ORDER BY completed_at DESC;
+        """) { row in
+            TaskCompletionRecord(
+                id: row.uuid(0) ?? UUID(),
+                taskID: row.uuid(1) ?? UUID(),
+                taskTitle: row.string(2) ?? "",
+                categoryID: row.uuid(3),
+                completedAt: row.date(4) ?? Date()
+            )
+        }
+    }
+
+    public func saveCompletionRecord(_ record: TaskCompletionRecord) throws {
+        try database.run("""
+            INSERT INTO task_completion_records (id, task_id, task_title, category_id, completed_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO NOTHING;
+        """, bindings: [
+            .uuid(record.id),
+            .uuid(record.taskID),
+            .text(record.taskTitle),
+            .uuid(record.categoryID),
+            .date(record.completedAt)
+        ])
+    }
+
+    public func deleteCompletionRecord(id: UUID) throws {
+        try database.run("DELETE FROM task_completion_records WHERE id = ?;", bindings: [.uuid(id)])
+    }
+
+    // MARK: - Calendar Events
+
+    public func fetchEvents() throws -> [CalendarEvent] {
+        try database.query("""
+            SELECT id, title, notes, location, start_at, end_at, is_all_day,
+                   category_id, label_ids_json, recurrence_json, reminder_minutes,
+                   linked_task_id, external_source, external_id, external_updated_at,
+                   created_at, updated_at
+            FROM calendar_events
+            ORDER BY start_at ASC;
+        """) { row in
+            CalendarEvent(
+                id: row.uuid(0) ?? UUID(),
+                title: row.string(1) ?? "",
+                notes: row.string(2) ?? "",
+                location: row.string(3) ?? "",
+                startAt: row.date(4) ?? Date(),
+                endAt: row.date(5) ?? Date(),
+                isAllDay: row.bool(6),
+                categoryID: row.uuid(7),
+                labelIDs: self.decodeJSON([UUID].self, from: row.string(8)) ?? [],
+                recurrence: self.decodeJSON(RecurrenceRule.self, from: row.string(9)),
+                reminderMinutes: row.int(10),
+                linkedTaskID: row.uuid(11),
+                externalSource: row.string(12),
+                externalID: row.string(13),
+                externalUpdatedAt: row.date(14),
+                createdAt: row.date(15) ?? Date(),
+                updatedAt: row.date(16) ?? Date()
+            )
+        }
+    }
+
+    public func saveEvent(_ event: CalendarEvent) throws {
+        try database.run("""
+            INSERT INTO calendar_events (
+                id, title, notes, location, start_at, end_at, is_all_day,
+                category_id, label_ids_json, recurrence_json, reminder_minutes,
+                linked_task_id, external_source, external_id, external_updated_at,
+                created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                title = excluded.title,
+                notes = excluded.notes,
+                location = excluded.location,
+                start_at = excluded.start_at,
+                end_at = excluded.end_at,
+                is_all_day = excluded.is_all_day,
+                category_id = excluded.category_id,
+                label_ids_json = excluded.label_ids_json,
+                recurrence_json = excluded.recurrence_json,
+                reminder_minutes = excluded.reminder_minutes,
+                linked_task_id = excluded.linked_task_id,
+                external_source = excluded.external_source,
+                external_id = excluded.external_id,
+                external_updated_at = excluded.external_updated_at,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(event.id),
+            .text(event.title),
+            .text(event.notes),
+            .text(event.location),
+            .date(event.startAt),
+            .date(event.endAt),
+            .bool(event.isAllDay),
+            .uuid(event.categoryID),
+            .text(encodeJSON(event.labelIDs) ?? "[]"),
+            event.recurrence.flatMap(encodeJSON).map(SQLiteValue.text) ?? .null,
+            .int(event.reminderMinutes),
+            .uuid(event.linkedTaskID),
+            event.externalSource.map(SQLiteValue.text) ?? .null,
+            event.externalID.map(SQLiteValue.text) ?? .null,
+            .date(event.externalUpdatedAt),
+            .date(event.createdAt),
+            .date(event.updatedAt)
+        ])
+    }
+
+    public func deleteEvent(id: UUID) throws {
+        try database.run("DELETE FROM calendar_events WHERE id = ?;", bindings: [.uuid(id)])
+    }
+
+    // MARK: - Time Blocks
+
+    public func fetchTimeBlocks() throws -> [TimeBlock] {
+        try database.query("""
+            SELECT id, activity_name, notes, category_id, label_ids_json,
+                   started_at, ended_at, adjusted_duration_seconds,
+                   linked_task_id, linked_event_id, created_at, updated_at
+            FROM time_blocks
+            ORDER BY started_at DESC;
+        """) { row in
+            TimeBlock(
+                id: row.uuid(0) ?? UUID(),
+                activityName: row.string(1) ?? "",
+                notes: row.string(2) ?? "",
+                categoryID: row.uuid(3),
+                labelIDs: self.decodeJSON([UUID].self, from: row.string(4)) ?? [],
+                startedAt: row.date(5) ?? Date(),
+                endedAt: row.date(6),
+                adjustedDurationSeconds: row.int(7),
+                linkedTaskID: row.uuid(8),
+                linkedEventID: row.uuid(9),
+                createdAt: row.date(10) ?? Date(),
+                updatedAt: row.date(11) ?? Date()
+            )
+        }
+    }
+
+    public func saveTimeBlock(_ block: TimeBlock) throws {
+        try database.run("""
+            INSERT INTO time_blocks (
+                id, activity_name, notes, category_id, label_ids_json,
+                started_at, ended_at, adjusted_duration_seconds,
+                linked_task_id, linked_event_id, created_at, updated_at
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                activity_name = excluded.activity_name,
+                notes = excluded.notes,
+                category_id = excluded.category_id,
+                label_ids_json = excluded.label_ids_json,
+                started_at = excluded.started_at,
+                ended_at = excluded.ended_at,
+                adjusted_duration_seconds = excluded.adjusted_duration_seconds,
+                linked_task_id = excluded.linked_task_id,
+                linked_event_id = excluded.linked_event_id,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(block.id),
+            .text(block.activityName),
+            .text(block.notes),
+            .uuid(block.categoryID),
+            .text(encodeJSON(block.labelIDs) ?? "[]"),
+            .date(block.startedAt),
+            .date(block.endedAt),
+            .int(block.adjustedDurationSeconds),
+            .uuid(block.linkedTaskID),
+            .uuid(block.linkedEventID),
+            .date(block.createdAt),
+            .date(block.updatedAt)
+        ])
+    }
+
+    public func deleteTimeBlock(id: UUID) throws {
+        try database.run("DELETE FROM time_blocks WHERE id = ?;", bindings: [.uuid(id)])
+    }
+
+    // MARK: - Settings
+
+    public func fetchSettings() throws -> AppSettings {
+        let rows = try database.query("SELECT value_json FROM settings WHERE key = 'app_settings';") { row in
+            row.string(0)
+        }
+        guard let raw = rows.first ?? nil,
+              let decoded = decodeJSON(AppSettings.self, from: raw) else {
+            return .default
+        }
+        return decoded
+    }
+
+    public func saveSettings(_ settings: AppSettings) throws {
+        guard let encoded = encodeJSON(settings) else { return }
+        try database.run("""
+            INSERT INTO settings (key, value_json)
+            VALUES ('app_settings', ?)
+            ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json;
+        """, bindings: [.text(encoded)])
+    }
+
+    // MARK: - JSON Helpers
+
+    private func encodeJSON<T: Encodable>(_ value: T) -> String? {
+        guard let data = try? encoder.encode(value) else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    private func decodeJSON<T: Decodable>(_ type: T.Type, from string: String?) -> T? {
+        guard let string, let data = string.data(using: .utf8) else { return nil }
+        return try? decoder.decode(type, from: data)
+    }
+}

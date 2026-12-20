@@ -1,0 +1,167 @@
+import Foundation
+
+public struct SchemaMigration: Sendable {
+    public let version: Int
+    public let name: String
+    public let statements: [String]
+}
+
+public enum DatabaseMigrations {
+    public static let currentVersion = 1
+
+    public static let all: [SchemaMigration] = [
+        SchemaMigration(
+            version: 1,
+            name: "initial_schema",
+            statements: [
+                """
+                CREATE TABLE IF NOT EXISTS categories (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    color_hex TEXT NOT NULL,
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    is_archived INTEGER NOT NULL DEFAULT 0,
+                    created_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS labels (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    name TEXT NOT NULL,
+                    color_hex TEXT NOT NULL,
+                    created_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS tasks (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    title TEXT NOT NULL,
+                    notes TEXT NOT NULL DEFAULT '',
+                    list_type TEXT NOT NULL DEFAULT 'have_to_do',
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    label_ids_json TEXT NOT NULL DEFAULT '[]',
+                    scheduled_date REAL,
+                    scheduled_has_time INTEGER NOT NULL DEFAULT 0,
+                    due_date REAL,
+                    due_has_time INTEGER NOT NULL DEFAULT 0,
+                    recurrence_json TEXT,
+                    priority INTEGER NOT NULL DEFAULT 0,
+                    subtasks_json TEXT NOT NULL DEFAULT '[]',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    completed_at REAL,
+                    deleted_at REAL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_tasks_category ON tasks(category_id);
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(deleted_at, completed_at, list_type);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS task_completion_records (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    task_id TEXT NOT NULL,
+                    task_title TEXT NOT NULL,
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    completed_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_completion_task ON task_completion_records(task_id);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS calendar_events (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    title TEXT NOT NULL,
+                    notes TEXT NOT NULL DEFAULT '',
+                    location TEXT NOT NULL DEFAULT '',
+                    start_at REAL NOT NULL,
+                    end_at REAL NOT NULL,
+                    is_all_day INTEGER NOT NULL DEFAULT 0,
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    label_ids_json TEXT NOT NULL DEFAULT '[]',
+                    recurrence_json TEXT,
+                    reminder_minutes INTEGER,
+                    linked_task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+                    external_source TEXT,
+                    external_id TEXT,
+                    external_updated_at REAL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_events_range ON calendar_events(start_at, end_at);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS time_blocks (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    activity_name TEXT NOT NULL DEFAULT '',
+                    notes TEXT NOT NULL DEFAULT '',
+                    category_id TEXT REFERENCES categories(id) ON DELETE SET NULL,
+                    label_ids_json TEXT NOT NULL DEFAULT '[]',
+                    started_at REAL NOT NULL,
+                    ended_at REAL,
+                    adjusted_duration_seconds INTEGER,
+                    linked_task_id TEXT REFERENCES tasks(id) ON DELETE SET NULL,
+                    linked_event_id TEXT REFERENCES calendar_events(id) ON DELETE SET NULL,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_time_blocks_started ON time_blocks(started_at DESC);
+                """,
+                """
+                CREATE TABLE IF NOT EXISTS settings (
+                    key TEXT PRIMARY KEY NOT NULL,
+                    value_json TEXT NOT NULL
+                );
+                """
+            ]
+        )
+    ]
+
+    public static func apply(to database: SQLiteDatabase) throws {
+        try database.execute("""
+            CREATE TABLE IF NOT EXISTS schema_migrations (
+                version INTEGER PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                applied_at REAL NOT NULL
+            );
+        """)
+
+        let appliedVersions = Set(
+            try database.query("SELECT version FROM schema_migrations;") { row in
+                row.int(0) ?? 0
+            }
+        )
+
+        for migration in all.sorted(by: { $0.version < $1.version }) {
+            guard !appliedVersions.contains(migration.version) else { continue }
+            try database.transaction {
+                for sql in migration.statements {
+                    try database.execute(sql)
+                }
+                try database.run(
+                    "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?);",
+                    bindings: [
+                        .integer(Int64(migration.version)),
+                        .text(migration.name),
+                        .date(Date())
+                    ]
+                )
+            }
+        }
+    }
+
+    public static func appliedVersion(in database: SQLiteDatabase) throws -> Int {
+        let versions = try database.query("SELECT COALESCE(MAX(version), 0) FROM schema_migrations;") { row in
+            row.int(0) ?? 0
+        }
+        return versions.first ?? 0
+    }
+}

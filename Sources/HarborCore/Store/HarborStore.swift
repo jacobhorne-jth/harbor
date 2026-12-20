@@ -1,0 +1,657 @@
+import Foundation
+import Observation
+
+public struct UndoAction: Sendable {
+    public let label: String
+    fileprivate let kind: Kind
+
+    fileprivate enum Kind: Sendable {
+        case restoreTask(TaskItem)
+        case deleteCompletionRecord(UUID)
+        case restoreEvent(CalendarEvent)
+        case restoreTimeBlock(TimeBlock)
+        case restoreTaskSnapshot(TaskItem, completionRecordID: UUID?)
+    }
+}
+
+@MainActor
+@Observable
+public final class HarborStore {
+    public private(set) var categories: [HarborCategory] = []
+    public private(set) var labels: [HarborLabel] = []
+    public private(set) var tasks: [TaskItem] = []
+    public private(set) var completionRecords: [TaskCompletionRecord] = []
+    public private(set) var events: [CalendarEvent] = []
+    public private(set) var timeBlocks: [TimeBlock] = []
+    public var settings: AppSettings = .default
+
+    public var lastError: String?
+    public private(set) var undoStack: [UndoAction] = []
+
+    public let repository: HarborRepository
+    public let syncProvider: any CalendarSyncProvider
+
+    public init(
+        repository: HarborRepository,
+        syncProvider: any CalendarSyncProvider = GoogleCalendarSyncProvider()
+    ) {
+        self.repository = repository
+        self.syncProvider = syncProvider
+        reloadAll()
+    }
+
+    public func reloadAll() {
+        do {
+            categories = try repository.fetchCategories()
+            labels = try repository.fetchLabels()
+            tasks = try repository.fetchTasks()
+            completionRecords = try repository.fetchCompletionRecords()
+            events = try repository.fetchEvents()
+            timeBlocks = try repository.fetchTimeBlocks()
+            settings = try repository.fetchSettings()
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+
+    // MARK: - Lookup Helpers
+
+    public var activeCategories: [HarborCategory] {
+        categories.filter { !$0.isArchived }
+    }
+
+    public var archivedCategories: [HarborCategory] {
+        categories.filter { $0.isArchived }
+    }
+
+    public var categoriesByID: [UUID: HarborCategory] {
+        Dictionary(uniqueKeysWithValues: categories.map { ($0.id, $0) })
+    }
+
+    public var labelsByID: [UUID: HarborLabel] {
+        Dictionary(uniqueKeysWithValues: labels.map { ($0.id, $0) })
+    }
+
+    public var tasksByID: [UUID: TaskItem] {
+        Dictionary(uniqueKeysWithValues: tasks.map { ($0.id, $0) })
+    }
+
+    public var eventsByID: [UUID: CalendarEvent] {
+        Dictionary(uniqueKeysWithValues: events.map { ($0.id, $0) })
+    }
+
+    public var activeTimeBlock: TimeBlock? {
+        timeBlocks.first(where: { $0.isActive })
+    }
+
+    public var hiddenCategoryIDSet: Set<UUID> {
+        Set(settings.hiddenCategoryIDs)
+    }
+
+    // MARK: - Settings
+
+    public func updateSettings(_ transform: (inout AppSettings) -> Void) {
+        var next = settings
+        transform(&next)
+        settings = next
+        persist { try repository.saveSettings(next) }
+    }
+
+    public func toggleCategoryVisibility(_ categoryID: UUID) {
+        updateSettings { s in
+            if s.hiddenCategoryIDs.contains(categoryID) {
+                s.hiddenCategoryIDs.removeAll { $0 == categoryID }
+            } else {
+                s.hiddenCategoryIDs.append(categoryID)
+            }
+        }
+    }
+
+    // MARK: - Categories
+
+    @discardableResult
+    public func createCategory(name: String, colorHex: String) -> HarborCategory? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let nextOrder = (categories.map(\.sortOrder).max() ?? -1) + 1
+        let category = HarborCategory(name: trimmed, colorHex: colorHex, sortOrder: nextOrder)
+        persist {
+            try repository.saveCategory(category)
+            categories = try repository.fetchCategories()
+        }
+        return category
+    }
+
+    public func updateCategory(_ category: HarborCategory) {
+        persist {
+            try repository.saveCategory(category)
+            categories = try repository.fetchCategories()
+        }
+    }
+
+    public func reorderCategories(_ ordered: [HarborCategory]) {
+        persist {
+            for (index, item) in ordered.enumerated() {
+                var copy = item
+                copy.sortOrder = index
+                try repository.saveCategory(copy)
+            }
+            categories = try repository.fetchCategories()
+        }
+    }
+
+    public func archiveCategory(id: UUID, archived: Bool) {
+        guard var cat = categoriesByID[id] else { return }
+        cat.isArchived = archived
+        updateCategory(cat)
+    }
+
+    public func deleteCategory(id: UUID) {
+        persist {
+            try repository.deleteCategory(id: id)
+            categories = try repository.fetchCategories()
+            tasks = try repository.fetchTasks()
+            events = try repository.fetchEvents()
+            timeBlocks = try repository.fetchTimeBlocks()
+            if settings.hiddenCategoryIDs.contains(id) {
+                settings.hiddenCategoryIDs.removeAll { $0 == id }
+                try repository.saveSettings(settings)
+            }
+        }
+    }
+
+    // MARK: - Labels
+
+    @discardableResult
+    public func createLabel(name: String, colorHex: String = "#64748B") -> HarborLabel? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let label = HarborLabel(name: trimmed, colorHex: colorHex)
+        persist {
+            try repository.saveLabel(label)
+            labels = try repository.fetchLabels()
+        }
+        return label
+    }
+
+    public func updateLabel(_ label: HarborLabel) {
+        persist {
+            try repository.saveLabel(label)
+            labels = try repository.fetchLabels()
+        }
+    }
+
+    public func deleteLabel(id: UUID) {
+        persist {
+            try repository.deleteLabel(id: id)
+            labels = try repository.fetchLabels()
+            tasks = try repository.fetchTasks()
+            events = try repository.fetchEvents()
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+    }
+
+    // MARK: - Tasks
+
+    @discardableResult
+    public func createTaskFromInput(
+        _ rawInput: String,
+        listType: TaskListType? = nil,
+        categoryID: UUID? = nil,
+        defaultScheduledDate: Date? = nil,
+        referenceDate: Date = Date(),
+        calendar: Calendar = .current
+    ) -> TaskItem? {
+        let parsed = NaturalDateParser.parse(rawInput, referenceDate: referenceDate, calendar: calendar)
+        guard !parsed.title.isEmpty else { return nil }
+        return createTask(
+            title: parsed.title,
+            listType: listType ?? settings.defaultTaskList,
+            categoryID: categoryID,
+            scheduledDate: parsed.scheduledDate ?? defaultScheduledDate,
+            scheduledHasTime: parsed.scheduledDate != nil ? parsed.scheduledHasTime : false,
+            recurrence: parsed.recurrence
+        )
+    }
+
+    @discardableResult
+    public func createTask(
+        title: String,
+        notes: String = "",
+        listType: TaskListType = .haveToDo,
+        categoryID: UUID? = nil,
+        labelIDs: [UUID] = [],
+        scheduledDate: Date? = nil,
+        scheduledHasTime: Bool = false,
+        dueDate: Date? = nil,
+        dueHasTime: Bool = false,
+        recurrence: RecurrenceRule? = nil,
+        priority: TaskPriority = .none,
+        subtasks: [TaskSubtask] = []
+    ) -> TaskItem? {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let nextOrder = (tasks.map(\.sortOrder).max() ?? -1) + 1
+        let now = Date()
+        let task = TaskItem(
+            title: trimmed,
+            notes: notes,
+            listType: listType,
+            categoryID: categoryID,
+            labelIDs: labelIDs,
+            scheduledDate: scheduledDate,
+            scheduledHasTime: scheduledHasTime,
+            dueDate: dueDate,
+            dueHasTime: dueHasTime,
+            recurrence: recurrence,
+            priority: priority,
+            subtasks: subtasks,
+            sortOrder: nextOrder,
+            createdAt: now,
+            updatedAt: now
+        )
+        persist {
+            try repository.saveTask(task)
+            tasks = try repository.fetchTasks()
+        }
+        return task
+    }
+
+    public func updateTask(_ task: TaskItem) {
+        var copy = task
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveTask(copy)
+            tasks = try repository.fetchTasks()
+        }
+    }
+
+    public func toggleTaskCompletion(id: UUID, now: Date = Date(), calendar: Calendar = .current) {
+        guard var task = tasksByID[id] else { return }
+        let snapshot = task
+
+        if task.isCompleted {
+            task.completedAt = nil
+            task.updatedAt = now
+            persist {
+                try repository.saveTask(task)
+                tasks = try repository.fetchTasks()
+            }
+            pushUndo(UndoAction(label: "Restore task", kind: .restoreTask(snapshot)))
+            return
+        }
+
+        // Completing a task always logs a completion record
+        let record = TaskCompletionRecord(
+            taskID: task.id,
+            taskTitle: task.title,
+            categoryID: task.categoryID,
+            completedAt: now
+        )
+
+        if let rule = task.recurrence {
+            // Advance recurring task while retaining completion history
+            let baseScheduled = task.scheduledDate ?? now
+            let nextScheduled = RecurrenceEngine.nextDate(after: baseScheduled, rule: rule, calendar: calendar)
+            let nextDue: Date? = task.dueDate.flatMap { due in
+                RecurrenceEngine.nextDate(after: due, rule: rule, calendar: calendar)
+            }
+
+            if nextScheduled == nil && nextDue == nil {
+                task.completedAt = now
+            } else {
+                if task.scheduledDate != nil {
+                    task.scheduledDate = nextScheduled
+                } else if task.dueDate == nil {
+                    task.scheduledDate = nextScheduled
+                }
+                if task.dueDate != nil {
+                    task.dueDate = nextDue
+                }
+                task.subtasks = task.subtasks.map { sub in
+                    TaskSubtask(id: sub.id, title: sub.title, isCompleted: false)
+                }
+            }
+        } else {
+            task.completedAt = now
+        }
+        task.updatedAt = now
+
+        persist {
+            try repository.saveCompletionRecord(record)
+            try repository.saveTask(task)
+            tasks = try repository.fetchTasks()
+            completionRecords = try repository.fetchCompletionRecords()
+        }
+        pushUndo(UndoAction(label: "Complete \(snapshot.title)", kind: .restoreTaskSnapshot(snapshot, completionRecordID: record.id)))
+    }
+
+    public func toggleSubtask(taskID: UUID, subtaskID: UUID) {
+        guard var task = tasksByID[taskID],
+              let idx = task.subtasks.firstIndex(where: { $0.id == subtaskID }) else { return }
+        task.subtasks[idx].isCompleted.toggle()
+        updateTask(task)
+    }
+
+    public func moveTaskToTrash(id: UUID, now: Date = Date()) {
+        guard var task = tasksByID[id] else { return }
+        let snapshot = task
+        task.deletedAt = now
+        task.updatedAt = now
+        persist {
+            try repository.saveTask(task)
+            tasks = try repository.fetchTasks()
+        }
+        pushUndo(UndoAction(label: "Delete \(snapshot.title)", kind: .restoreTask(snapshot)))
+    }
+
+    public func restoreTaskFromTrash(id: UUID) {
+        guard var task = tasksByID[id] else { return }
+        task.deletedAt = nil
+        task.updatedAt = Date()
+        updateTask(task)
+    }
+
+    public func deleteTaskPermanently(id: UUID) {
+        persist {
+            try repository.deleteTaskPermanently(id: id)
+            tasks = try repository.fetchTasks()
+            events = try repository.fetchEvents()
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+    }
+
+    public func emptyTrash() {
+        let trashed = tasks.filter(\.isTrashed)
+        persist {
+            for item in trashed {
+                try repository.deleteTaskPermanently(id: item.id)
+            }
+            tasks = try repository.fetchTasks()
+            events = try repository.fetchEvents()
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+    }
+
+    public func reorderTasks(_ orderedSubset: [TaskItem]) {
+        persist {
+            let now = Date()
+            for (index, item) in orderedSubset.enumerated() {
+                var copy = item
+                copy.sortOrder = index
+                copy.updatedAt = now
+                try repository.saveTask(copy)
+            }
+            tasks = try repository.fetchTasks()
+        }
+    }
+
+    // MARK: - Calendar Events
+
+    @discardableResult
+    public func createEvent(
+        title: String,
+        notes: String = "",
+        location: String = "",
+        startAt: Date,
+        endAt: Date,
+        isAllDay: Bool = false,
+        categoryID: UUID? = nil,
+        labelIDs: [UUID] = [],
+        recurrence: RecurrenceRule? = nil,
+        reminderMinutes: Int? = nil,
+        linkedTaskID: UUID? = nil
+    ) -> CalendarEvent? {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let now = Date()
+        let event = CalendarEvent(
+            title: trimmed,
+            notes: notes,
+            location: location,
+            startAt: startAt,
+            endAt: endAt,
+            isAllDay: isAllDay,
+            categoryID: categoryID,
+            labelIDs: labelIDs,
+            recurrence: recurrence,
+            reminderMinutes: reminderMinutes,
+            linkedTaskID: linkedTaskID,
+            createdAt: now,
+            updatedAt: now
+        )
+        persist {
+            try repository.saveEvent(event)
+            events = try repository.fetchEvents()
+        }
+        return event
+    }
+
+    public func updateEvent(_ event: CalendarEvent) {
+        var copy = event
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveEvent(copy)
+            events = try repository.fetchEvents()
+        }
+    }
+
+    public func deleteEvent(id: UUID) {
+        guard let snapshot = eventsByID[id] else { return }
+        persist {
+            try repository.deleteEvent(id: id)
+            events = try repository.fetchEvents()
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+        pushUndo(UndoAction(label: "Delete \(snapshot.title)", kind: .restoreEvent(snapshot)))
+    }
+
+    @discardableResult
+    public func scheduleTaskOnCalendar(
+        taskID: UUID,
+        startAt: Date,
+        durationMinutes: Int = 60
+    ) -> CalendarEvent? {
+        guard var task = tasksByID[taskID] else { return nil }
+        let endAt = startAt.addingTimeInterval(TimeInterval(max(15, durationMinutes) * 60))
+        task.scheduledDate = startAt
+        task.scheduledHasTime = true
+        task.updatedAt = Date()
+
+        let event = createEvent(
+            title: task.title,
+            notes: task.notes,
+            startAt: startAt,
+            endAt: endAt,
+            isAllDay: false,
+            categoryID: task.categoryID,
+            labelIDs: task.labelIDs,
+            linkedTaskID: task.id
+        )
+        updateTask(task)
+        return event
+    }
+
+    // MARK: - Time Blocks
+
+    @discardableResult
+    public func startTimeBlock(
+        activityName: String = "",
+        notes: String = "",
+        categoryID: UUID? = nil,
+        labelIDs: [UUID] = [],
+        linkedTaskID: UUID? = nil,
+        linkedEventID: UUID? = nil,
+        startedAt: Date = Date()
+    ) -> TimeBlock {
+        // Ensure only one active time block at a time
+        if var existing = activeTimeBlock {
+            existing.endedAt = startedAt
+            existing.adjustedDurationSeconds = TimeBlockAnalytics.roundToQuarterHour(existing.rawElapsedSeconds(now: startedAt))
+            existing.updatedAt = startedAt
+            try? repository.saveTimeBlock(existing)
+        }
+
+        let block = TimeBlock(
+            activityName: activityName.trimmingCharacters(in: .whitespacesAndNewlines),
+            notes: notes,
+            categoryID: categoryID,
+            labelIDs: labelIDs,
+            startedAt: startedAt,
+            endedAt: nil,
+            adjustedDurationSeconds: nil,
+            linkedTaskID: linkedTaskID,
+            linkedEventID: linkedEventID,
+            createdAt: startedAt,
+            updatedAt: startedAt
+        )
+        persist {
+            try repository.saveTimeBlock(block)
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+        return block
+    }
+
+    @discardableResult
+    public func stopActiveTimeBlock(at endedAt: Date = Date()) -> TimeBlock? {
+        guard var active = activeTimeBlock else { return nil }
+        let safeEnd = max(active.startedAt, endedAt)
+        active.endedAt = safeEnd
+        active.adjustedDurationSeconds = TimeBlockAnalytics.roundToQuarterHour(active.rawElapsedSeconds(now: safeEnd))
+        active.updatedAt = safeEnd
+        persist {
+            try repository.saveTimeBlock(active)
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+        return active
+    }
+
+    @discardableResult
+    public func createManualTimeBlock(
+        activityName: String,
+        notes: String = "",
+        categoryID: UUID? = nil,
+        labelIDs: [UUID] = [],
+        startedAt: Date,
+        endedAt: Date,
+        adjustedDurationSeconds: Int? = nil,
+        linkedTaskID: UUID? = nil,
+        linkedEventID: UUID? = nil
+    ) -> TimeBlock {
+        let safeEnd = max(startedAt, endedAt)
+        let now = Date()
+        let block = TimeBlock(
+            activityName: activityName.trimmingCharacters(in: .whitespacesAndNewlines),
+            notes: notes,
+            categoryID: categoryID,
+            labelIDs: labelIDs,
+            startedAt: startedAt,
+            endedAt: safeEnd,
+            adjustedDurationSeconds: adjustedDurationSeconds,
+            linkedTaskID: linkedTaskID,
+            linkedEventID: linkedEventID,
+            createdAt: now,
+            updatedAt: now
+        )
+        persist {
+            try repository.saveTimeBlock(block)
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+        return block
+    }
+
+    public func updateTimeBlock(_ block: TimeBlock) {
+        var copy = block
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveTimeBlock(copy)
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+    }
+
+    public func deleteTimeBlock(id: UUID) {
+        guard let snapshot = timeBlocks.first(where: { $0.id == id }) else { return }
+        persist {
+            try repository.deleteTimeBlock(id: id)
+            timeBlocks = try repository.fetchTimeBlocks()
+        }
+        pushUndo(UndoAction(label: "Delete time block", kind: .restoreTimeBlock(snapshot)))
+    }
+
+    // MARK: - Undo
+
+    public var canUndo: Bool { !undoStack.isEmpty }
+
+    public var nextUndoLabel: String? { undoStack.last?.label }
+
+    public func undo() {
+        guard let action = undoStack.popLast() else { return }
+        switch action.kind {
+        case .restoreTask(let task):
+            persist {
+                try repository.saveTask(task)
+                tasks = try repository.fetchTasks()
+            }
+        case .deleteCompletionRecord(let recordID):
+            persist {
+                try repository.deleteCompletionRecord(id: recordID)
+                completionRecords = try repository.fetchCompletionRecords()
+            }
+        case .restoreTaskSnapshot(let task, let recordID):
+            persist {
+                try repository.saveTask(task)
+                if let recordID {
+                    try repository.deleteCompletionRecord(id: recordID)
+                }
+                tasks = try repository.fetchTasks()
+                completionRecords = try repository.fetchCompletionRecords()
+            }
+        case .restoreEvent(let event):
+            persist {
+                try repository.saveEvent(event)
+                events = try repository.fetchEvents()
+            }
+        case .restoreTimeBlock(let block):
+            persist {
+                try repository.saveTimeBlock(block)
+                timeBlocks = try repository.fetchTimeBlocks()
+            }
+        }
+    }
+
+    // MARK: - Export
+
+    public func exportJSONData() throws -> Data {
+        let version = try DatabaseMigrations.appliedVersion(in: repository.database)
+        let bundle = HarborExportBundle(
+            schemaVersion: version,
+            categories: categories,
+            labels: labels,
+            tasks: tasks,
+            completionRecords: completionRecords,
+            events: events,
+            timeBlocks: timeBlocks,
+            settings: settings
+        )
+        return try ExportService.encodeJSON(bundle)
+    }
+
+    // MARK: - Private
+
+    private func pushUndo(_ action: UndoAction) {
+        undoStack.append(action)
+        if undoStack.count > 25 {
+            undoStack.removeFirst(undoStack.count - 25)
+        }
+    }
+
+    private func persist(_ work: () throws -> Void) {
+        do {
+            try work()
+            lastError = nil
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+}
