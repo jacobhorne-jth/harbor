@@ -145,7 +145,8 @@ public enum HarborTheme {
         return Color(harborHex: category.colorHex)
     }
 
-    /// Soft-lifted solid event fill (matching the #9D7BAD / #6F72BD tone) paired with crisp dark ink.
+    /// Solid event fill using the category's true color (matching sidebar checkboxes and pickers)
+    /// paired with crisp dark ink. Only lifts extremely dark custom colors so text stays legible.
     public static func eventFillColor(
         for categoryID: UUID?,
         in categoriesByID: [UUID: HarborCategory],
@@ -161,17 +162,21 @@ public enum HarborTheme {
         var a: CGFloat = 0
         nsBase.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
 
-        // Lift every category into a calm, vibrant, solid mid-light range with controlled saturation
-        let tunedSat = min(s, isPast ? 0.34 : 0.48)
-        let tunedBri = isPast
-            ? (colorScheme == .dark ? 0.60 : 0.74)
-            : (colorScheme == .dark ? 0.76 : 0.80)
-        let tuned = NSColor(hue: h, saturation: tunedSat, brightness: max(0.56, tunedBri), alpha: 1.0)
-        let lift = isPast ? 0.16 : 0.22
-        let lifted = tuned.blended(withFraction: lift, of: .white) ?? tuned
-        return Color(nsColor: lifted)
+        let minBrightness: CGFloat = 0.52
+        let adjustedBri = b < minBrightness ? minBrightness : b
+        if !isPast {
+            if adjustedBri == b {
+                return base
+            }
+            return Color(nsColor: NSColor(hue: h, saturation: s, brightness: adjustedBri, alpha: 1.0))
+        }
+
+        // Slightly tone down past events while keeping them opaque and true to the category hue (no white-washing).
+        let pastBri = adjustedBri * (colorScheme == .dark ? 0.80 : 0.90)
+        let pastSat = s * 0.88
+        return Color(nsColor: NSColor(hue: h, saturation: pastSat, brightness: max(0.45, pastBri), alpha: 1.0))
         #else
-        return isPast ? base.opacity(0.68) : base
+        return isPast ? base.opacity(0.78) : base
         #endif
     }
 
