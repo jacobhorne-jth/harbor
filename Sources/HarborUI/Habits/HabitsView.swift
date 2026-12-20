@@ -1,31 +1,16 @@
 import SwiftUI
 import HarborCore
 
-public enum HabitsRange: String, CaseIterable, Identifiable {
-    case week = "7 Days"
-    case twoWeeks = "14 Days"
-    case month = "30 Days"
-
-    public var id: String { rawValue }
-    public var dayCount: Int {
-        switch self {
-        case .week: return 7
-        case .twoWeeks: return 14
-        case .month: return 30
-        }
-    }
-}
-
 public struct HabitsView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Bindable public var store: HarborStore
     private let nowReference: Date?
 
-    @State private var range: HabitsRange = .twoWeeks
-    @State private var periodOffset: Int = 0
+    @State private var weekOffset: Int = 0
     @State private var showingNewHabit = false
     @State private var editingHabit: Habit? = nil
     @State private var editingEntryTarget: HabitDayEditTarget? = nil
+    @State private var hoveredHabitID: UUID? = nil
 
     public init(store: HarborStore, nowReference: Date? = nil) {
         self.store = store
@@ -35,48 +20,51 @@ public struct HabitsView: View {
     public var body: some View {
         let now = nowReference ?? Date()
         let cal = Calendar.current
-        let endDay = cal.date(byAdding: .day, value: periodOffset * range.dayCount, to: cal.startOfDay(for: now)) ?? now
-        let days = HabitAnalytics.recentDays(count: range.dayCount, endingAt: endDay, calendar: cal)
+        let endDay = cal.date(byAdding: .day, value: weekOffset * 7, to: cal.startOfDay(for: now)) ?? now
+        let days = HabitAnalytics.recentDays(count: 7, endingAt: endDay, calendar: cal)
         let active = store.activeHabits
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                header
+            VStack(alignment: .leading, spacing: 18) {
+                header(days: days, now: now, calendar: cal)
 
-                HarborPanel(
-                    title: "Habits",
-                    count: active.count,
-                    trailing: {
-                        legendStrip
-                    }
-                ) {
-                    if active.isEmpty {
-                        HarborEmptyState(
-                            systemImage: "flame",
-                            title: "No habits yet",
-                            actionTitle: "New habit",
-                            action: { showingNewHabit = true }
-                        )
-                        .frame(minHeight: 240)
-                    } else {
-                        VStack(alignment: .leading, spacing: 0) {
-                            columnHeaderRow(days: days, now: now, calendar: cal)
+                if active.isEmpty {
+                    HarborEmptyState(
+                        systemImage: "flame",
+                        title: "No habits yet",
+                        actionTitle: "New habit",
+                        action: { showingNewHabit = true }
+                    )
+                    .frame(maxWidth: .infinity, minHeight: 280)
+                    .background(HarborTheme.panelBackground(colorScheme), in: RoundedRectangle(cornerRadius: HarborTheme.panelRadius))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HarborTheme.panelRadius)
+                            .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
+                    )
+                } else {
+                    VStack(alignment: .leading, spacing: 0) {
+                        dayHeaderRow(days: days, now: now, calendar: cal)
 
-                            Rectangle()
-                                .fill(HarborTheme.borderSubtle(colorScheme))
-                                .frame(height: 1)
+                        Rectangle()
+                            .fill(HarborTheme.borderSubtle(colorScheme))
+                            .frame(height: 1)
 
-                            ForEach(Array(active.enumerated()), id: \.element.id) { idx, habit in
-                                habitRow(habit, days: days, now: now, calendar: cal)
+                        ForEach(Array(active.enumerated()), id: \.element.id) { idx, habit in
+                            habitRow(habit, days: days, now: now, calendar: cal)
 
-                                if idx < active.count - 1 {
-                                    Rectangle()
-                                        .fill(HarborTheme.borderSubtle(colorScheme))
-                                        .frame(height: 1)
-                                }
+                            if idx < active.count - 1 {
+                                Rectangle()
+                                    .fill(HarborTheme.borderSubtle(colorScheme))
+                                    .frame(height: 1)
                             }
                         }
                     }
+                    .background(HarborTheme.panelBackground(colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: HarborTheme.panelRadius))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HarborTheme.panelRadius)
+                            .strokeBorder(HarborTheme.border(colorScheme), lineWidth: 1)
+                    )
                 }
 
                 if !store.archivedHabits.isEmpty {
@@ -108,7 +96,7 @@ public struct HabitsView: View {
             }
             .padding(.horizontal, 32)
             .padding(.vertical, 28)
-            .frame(maxWidth: HarborTheme.contentMaxWidth, alignment: .leading)
+            .frame(maxWidth: 880, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .center)
         }
         .background(HarborTheme.canvasBackground(colorScheme))
@@ -123,22 +111,15 @@ public struct HabitsView: View {
         }
     }
 
-    private var header: some View {
+    private func header(days: [Date], now: Date, calendar: Calendar) -> some View {
         HStack(spacing: 12) {
             Text("Habits")
                 .font(.system(size: 27, weight: .bold))
                 .tracking(-0.5)
 
-            if periodOffset < 0 {
-                Button("Today") {
-                    periodOffset = 0
-                }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
-            }
-
             HStack(spacing: 2) {
                 Button {
-                    periodOffset -= 1
+                    weekOffset -= 1
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11.5, weight: .semibold))
@@ -147,33 +128,31 @@ public struct HabitsView: View {
                 }
                 .buttonStyle(.plain)
                 .harborCursor(.pointingHand)
-                .help("Previous period")
+                .help("Previous week")
 
                 Button {
-                    periodOffset = min(0, periodOffset + 1)
+                    weekOffset = min(0, weekOffset + 1)
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(periodOffset < 0 ? Color.primary : Color.secondary.opacity(0.35))
+                        .foregroundStyle(weekOffset < 0 ? Color.primary : Color.secondary.opacity(0.35))
                         .frame(width: 26, height: 28)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .disabled(periodOffset >= 0)
-                .harborCursor(periodOffset < 0 ? .pointingHand : .arrow)
-                .help("Next period")
+                .disabled(weekOffset >= 0)
+                .harborCursor(weekOffset < 0 ? .pointingHand : .arrow)
+                .help("Next week")
+            }
+
+            if weekOffset < 0 {
+                Button("Today") {
+                    weekOffset = 0
+                }
+                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
             }
 
             Spacer()
-
-            HarborSegmentedControl(
-                options: HabitsRange.allCases,
-                selection: $range,
-                title: { $0.rawValue }
-            )
-            .onChange(of: range) { _, _ in
-                periodOffset = 0
-            }
 
             Button {
                 showingNewHabit = true
@@ -188,76 +167,30 @@ public struct HabitsView: View {
         }
     }
 
-    private var legendStrip: some View {
-        HStack(spacing: 12) {
-            legendItem(color: HabitStatusStyle.completedGreen, label: "Done")
-            legendItem(color: HabitStatusStyle.partialYellow, label: "Partial")
-            legendItem(color: HabitStatusStyle.missedRed, label: "Missed")
-            legendItem(color: Color.secondary.opacity(0.45), label: "Rest")
-        }
-    }
+    private func dayHeaderRow(days: [Date], now: Date, calendar: Calendar) -> some View {
+        HStack(spacing: 16) {
+            Spacer()
 
-    private func legendItem(color: Color, label: String) -> some View {
-        HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 2.5)
-                .fill(color)
-                .frame(width: 10, height: 10)
-            Text(label)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(.secondary)
-        }
-    }
-
-    private func columnHeaderRow(days: [Date], now: Date, calendar: Calendar) -> some View {
-        let cellSize: CGFloat = range == .month ? 14 : (range == .twoWeeks ? 22 : 28)
-        let spacing: CGFloat = range == .month ? 3 : 6
-
-        return HStack(spacing: 14) {
-            Text("HABIT")
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            HStack(spacing: spacing) {
+            HStack(spacing: 8) {
                 ForEach(days, id: \.self) { day in
                     let isToday = calendar.isDate(day, inSameDayAs: now)
-                    VStack(spacing: 2) {
-                        if range != .month {
-                            Text(String(HarborTheme.weekdayShortFormatter.string(from: day).prefix(1)).uppercased())
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(isToday ? Color.primary : Color.secondary)
-                        }
-                        if range != .month || calendar.component(.day, from: day) % 5 == 0 || isToday {
-                            Text("\(calendar.component(.day, from: day))")
-                                .font(.system(size: range == .month ? 8.5 : 10, weight: isToday ? .bold : .medium).monospacedDigit())
-                                .foregroundStyle(isToday ? Color.primary : Color.secondary.opacity(0.85))
-                        } else {
-                            Text(" ")
-                                .font(.system(size: 8.5))
-                        }
+                    VStack(spacing: 1) {
+                        Text(String(HarborTheme.weekdayShortFormatter.string(from: day).prefix(1)).uppercased())
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(isToday ? Color.primary : Color.secondary)
+                        Text("\(calendar.component(.day, from: day))")
+                            .font(.system(size: 10.5, weight: isToday ? .bold : .medium).monospacedDigit())
+                            .foregroundStyle(isToday ? Color.primary : Color.secondary.opacity(0.8))
                     }
-                    .frame(width: cellSize)
+                    .frame(width: 26)
                 }
             }
 
-            Text("STREAK")
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(.secondary)
-                .frame(width: 62, alignment: .trailing)
-
-            Text("30D")
-                .font(.system(size: 10.5, weight: .semibold))
-                .tracking(0.5)
-                .foregroundStyle(.secondary.opacity(0.55))
-                .frame(width: 44, alignment: .trailing)
-
-            Color.clear.frame(width: 28, height: 1)
+            Color.clear.frame(width: 60, height: 1)
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 9)
-        .background(HarborTheme.controlSurface(colorScheme).opacity(0.45))
+        .background(HarborTheme.panelHeaderBackground(colorScheme))
     }
 
     private func habitRow(_ habit: Habit, days: [Date], now: Date, calendar: Calendar) -> some View {
@@ -267,52 +200,55 @@ public struct HabitsView: View {
         let todayValue = entryMap[todayKey]?.value ?? 0
         let todayStatus = HabitAnalytics.status(for: habit, on: now, entriesByDay: entryMap, now: now, calendar: calendar)
         let streak = HabitAnalytics.currentStreak(for: habit, entries: entries, now: now, weekStartsOn: store.settings.weekStartsOn, calendar: calendar)
-        let rate = HabitAnalytics.completionRate(for: habit, dayCount: 30, entries: entries, now: now, calendar: calendar)
-        let cellSize: CGFloat = range == .month ? 14 : (range == .twoWeeks ? 22 : 28)
-        let spacing: CGFloat = range == .month ? 3 : 6
-        let catColorHex = habit.categoryID.flatMap { store.categoriesByID[$0]?.colorHex }
         let streakColor = HabitStatusStyle.streakColor(for: streak)
+        let isHovered = hoveredHabitID == habit.id
 
-        return HStack(spacing: 14) {
-            HStack(spacing: 10) {
-                CategoryDot(colorHex: catColorHex, size: 9)
+        return HStack(spacing: 16) {
+            // Today quick-check toggle + habit name
+            HStack(spacing: 12) {
+                todayCheckButton(
+                    habit: habit,
+                    status: todayStatus,
+                    value: todayValue,
+                    now: now,
+                    calendar: calendar
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(habit.name)
-                        .font(.system(size: 14.5, weight: .medium))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
+                    HStack(spacing: 7) {
+                        Text(habit.name)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(todayStatus == .completed ? .secondary : .primary)
+                            .lineLimit(1)
+
+                        if let catHex = habit.categoryID.flatMap({ store.categoriesByID[$0]?.colorHex }) {
+                            CategoryDot(colorHex: catHex, size: 7)
+                        }
+                    }
 
                     if habit.kind == .frequency {
                         let wk = HabitAnalytics.weeklyProgress(for: habit, containing: now, entries: entries, weekStartsOn: store.settings.weekStartsOn, calendar: calendar)
-                        Text("\(wk.done)/\(wk.target) this week")
+                        Text("\(wk.done)/\(wk.target) wk")
                             .font(.system(size: 11.5).monospacedDigit())
-                            .foregroundStyle(wk.done >= wk.target ? HabitStatusStyle.completedGreen : Color.secondary)
-                    } else if habit.kind.usesIncrementalValue {
-                        let unitText = habit.unit.trimmingCharacters(in: .whitespacesAndNewlines)
-                        let ratioText = "\(HabitDaySquare.formatNumber(todayValue))/\(HabitDaySquare.formatNumber(habit.targetValue))"
-                        let fullText = unitText.isEmpty ? ratioText : "\(ratioText) \(unitText)"
-                        Text(fullText)
-                            .font(.system(size: 11.5, weight: todayStatus == .partial ? .semibold : .regular).monospacedDigit())
-                            .foregroundStyle(
-                                todayStatus == .completed
-                                    ? HabitStatusStyle.completedGreen
-                                    : (todayStatus == .partial ? HabitStatusStyle.partialYellow : Color.secondary)
-                            )
-                    } else if !habit.targetSummary.isEmpty {
-                        Text(habit.targetSummary)
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(wk.done >= wk.target ? HabitStatusStyle.completedGreen : .secondary)
+                    } else if habit.kind.usesIncrementalValue && todayStatus == .partial {
+                        Text("\(HabitDaySquare.formatNumber(todayValue))/\(HabitDaySquare.formatNumber(habit.targetValue))")
+                            .font(.system(size: 11.5, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(HabitStatusStyle.partialYellow)
                     }
                 }
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    editingHabit = habit
+                }
+                .harborCursor(.pointingHand)
+
+                Spacer(minLength: 4)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .onTapGesture {
-                editingHabit = habit
-            }
 
-            HStack(spacing: spacing) {
+            // Compact 7-day history strip
+            HStack(spacing: 8) {
                 ForEach(days, id: \.self) { day in
                     let dayKey = HabitAnalytics.dayKey(for: day, calendar: calendar)
                     let val = entryMap[dayKey]?.value ?? 0
@@ -323,7 +259,7 @@ public struct HabitsView: View {
                         value: val,
                         targetValue: habit.targetValue,
                         unit: habit.unit,
-                        size: cellSize,
+                        size: 26,
                         isToday: isToday,
                         action: {
                             store.cycleHabitDay(habitID: habit.id, date: day, now: now, calendar: calendar)
@@ -347,33 +283,112 @@ public struct HabitsView: View {
                 }
             }
 
-            HStack(spacing: 3) {
+            // Streak
+            HStack(spacing: 4) {
                 Image(systemName: streak > 0 ? "flame.fill" : "flame")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(streakColor)
                 Text(habit.kind == .frequency ? "\(streak)w" : "\(streak)d")
-                    .font(.system(size: 13, weight: .semibold).monospacedDigit())
+                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
                     .foregroundStyle(streak > 0 ? Color.primary : Color.secondary)
             }
-            .frame(width: 62, alignment: .trailing)
-
-            Text("\(Int((rate * 100).rounded()))%")
-                .font(.system(size: 12, weight: .regular).monospacedDigit())
-                .foregroundStyle(.secondary.opacity(0.42))
-                .frame(width: 44, alignment: .trailing)
-
-            Button {
-                editingHabit = habit
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 13))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 28, height: 28)
-            }
-            .buttonStyle(.plain)
+            .frame(width: 60, alignment: .trailing)
         }
         .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.vertical, 14)
+        .background(isHovered ? HarborTheme.hoverSurface(colorScheme).opacity(0.6) : Color.clear)
+        .onHover { hovering in
+            hoveredHabitID = hovering ? habit.id : (hoveredHabitID == habit.id ? nil : hoveredHabitID)
+        }
+        .contextMenu {
+            Button("Edit habit…") { editingHabit = habit }
+            Button("Edit today's entry…") { editingEntryTarget = HabitDayEditTarget(habit: habit, date: now) }
+            Divider()
+            Button(habit.isArchived ? "Restore" : "Archive") {
+                store.archiveHabit(id: habit.id, archived: !habit.isArchived)
+            }
+            Button("Delete", role: .destructive) {
+                store.deleteHabit(id: habit.id)
+            }
+        }
+    }
+
+    private func todayCheckButton(
+        habit: Habit,
+        status: HabitLogStatus,
+        value: Double,
+        now: Date,
+        calendar: Calendar
+    ) -> some View {
+        let progress = habit.targetValue > 0 ? min(1, max(0, value / habit.targetValue)) : 0
+
+        return Button {
+            store.cycleHabitDay(habitID: habit.id, date: now, now: now, calendar: calendar)
+        } label: {
+            ZStack {
+                switch status {
+                case .completed:
+                    Circle()
+                        .fill(HabitStatusStyle.completedGreen)
+                        .frame(width: 24, height: 24)
+                    Image(systemName: "checkmark")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .foregroundStyle(Color.white)
+                case .partial:
+                    Circle()
+                        .strokeBorder(HarborTheme.borderStrong(colorScheme), lineWidth: 2)
+                        .frame(width: 24, height: 24)
+                    Circle()
+                        .trim(from: 0, to: progress)
+                        .stroke(HabitStatusStyle.partialYellow, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 22, height: 22)
+                case .missed:
+                    Circle()
+                        .fill(HabitStatusStyle.missedRed)
+                        .frame(width: 24, height: 24)
+                    Image(systemName: "xmark")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Color.white)
+                case .skipped:
+                    Circle()
+                        .fill(Color.secondary.opacity(0.28))
+                        .frame(width: 24, height: 24)
+                    Image(systemName: "minus")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(.secondary)
+                default:
+                    Circle()
+                        .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.75)
+                        .frame(width: 24, height: 24)
+                }
+            }
+            .frame(width: 28, height: 28)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
+        .help(status == .completed ? "Completed today" : "Log today")
+        .contextMenu {
+            Button("Mark Done") {
+                store.logHabitDay(habitID: habit.id, date: now, value: habit.targetValue, isSkipped: false, isFailed: false, calendar: calendar)
+            }
+            Button("Edit entry…") {
+                editingEntryTarget = HabitDayEditTarget(habit: habit, date: now)
+            }
+            Button("Rest / Skip") {
+                store.toggleSkipHabitDay(habitID: habit.id, date: now, calendar: calendar)
+            }
+            if habit.kind == .avoidance {
+                Button("Mark Missed") {
+                    store.logHabitDay(habitID: habit.id, date: now, value: 0, isSkipped: false, isFailed: true, calendar: calendar)
+                }
+            }
+            Divider()
+            Button("Clear") {
+                store.clearHabitDay(habitID: habit.id, date: now, calendar: calendar)
+            }
+        }
     }
 }
 
