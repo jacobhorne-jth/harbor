@@ -5,6 +5,7 @@ public extension Notification.Name {
     static let harborQuickAdd = Notification.Name("harbor.quickAdd")
     static let harborNavigate = Notification.Name("harbor.navigate")
     static let harborToggleSidebar = Notification.Name("harbor.toggleSidebar")
+    static let harborDismissOverlay = Notification.Name("harbor.dismissOverlay")
 }
 
 public struct ContentView: View {

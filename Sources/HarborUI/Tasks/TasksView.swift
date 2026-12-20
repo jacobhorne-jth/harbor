@@ -72,6 +72,13 @@ public struct TasksView: View {
         .onChange(of: selectedFilter) { _, _ in
             composerOpen = false
         }
+        .onReceive(NotificationCenter.default.publisher(for: .harborDismissOverlay)) { _ in
+            if composerOpen {
+                withAnimation(.easeOut(duration: 0.12)) {
+                    composerOpen = false
+                }
+            }
+        }
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
         }

@@ -181,6 +181,17 @@ public struct TodayView: View {
         .sheet(item: $creatingEvent) { event in
             EventEditorSheet(store: store, event: event, isNew: true)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .harborDismissOverlay)) { _ in
+            if inspectingEventID != nil {
+                withAnimation(.easeOut(duration: 0.12)) {
+                    inspectingEventID = nil
+                }
+            } else if inlineComposerOpen {
+                withAnimation(.easeOut(duration: 0.12)) {
+                    inlineComposerOpen = false
+                }
+            }
+        }
     }
 
     // MARK: - Header

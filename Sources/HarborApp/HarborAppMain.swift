@@ -5,6 +5,7 @@ import HarborUI
 
 @main
 struct HarborApp: App {
+    @NSApplicationDelegateAdaptor(HarborAppDelegate.self) private var appDelegate
     @State private var store: HarborStore
     @State private var menuBarTickDate: Date = Date()
     @Environment(\.openWindow) private var openWindow
@@ -124,5 +125,53 @@ struct HarborApp: App {
             }
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+@MainActor
+final class HarborAppDelegate: NSObject, NSApplicationDelegate {
+    private var keyDownMonitor: Any?
+    private var keyUpMonitor: Any?
+    private var escapeHoldWorkItem: DispatchWorkItem?
+    private let holdDuration: TimeInterval = 0.65
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Prevent single Esc press from exiting macOS full screen; require press-and-hold instead.
+        keyDownMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.keyCode == 53 else { return event }
+            let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            guard mods.isEmpty else { return event }
+            guard let window = NSApp.keyWindow,
+                  window.styleMask.contains(.fullScreen),
+                  window.attachedSheet == nil,
+                  !(window is NSPanel) else {
+                return event
+            }
+
+            if !event.isARepeat {
+                NotificationCenter.default.post(name: .harborDismissOverlay, object: nil)
+                self.escapeHoldWorkItem?.cancel()
+                let work = DispatchWorkItem { [weak window] in
+                    guard let window, window.styleMask.contains(.fullScreen) else { return }
+                    window.toggleFullScreen(nil)
+                }
+                self.escapeHoldWorkItem = work
+                DispatchQueue.main.asyncAfter(deadline: .now() + self.holdDuration, execute: work)
+            }
+            return nil
+        }
+
+        keyUpMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyUp) { [weak self] event in
+            guard let self, event.keyCode == 53 else { return event }
+            self.escapeHoldWorkItem?.cancel()
+            self.escapeHoldWorkItem = nil
+            return event
+        }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        escapeHoldWorkItem?.cancel()
+        if let keyDownMonitor { NSEvent.removeMonitor(keyDownMonitor) }
+        if let keyUpMonitor { NSEvent.removeMonitor(keyUpMonitor) }
     }
 }
