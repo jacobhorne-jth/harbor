@@ -337,6 +337,14 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
     _ = store.createWishListItem(name: "Espresso grinder", price: 249, priority: .medium, categoryID: personal.id)
     _ = store.createWishListItem(name: "Standing desk mat", price: 68, categoryID: health.id)
 
+    // Sample capture items (:memory: only)
+    _ = store.createCaptureItem(text: "Pick up dish soap and coffee beans", source: .voice, createdAt: now.addingTimeInterval(-12 * 60))
+    _ = store.createCaptureItem(text: "Look into portable tripod for travel", source: .text, createdAt: now.addingTimeInterval(-85 * 60))
+    _ = store.createCaptureItem(text: "Email Maya about Thursday flight tomorrow", source: .voice, createdAt: now.addingTimeInterval(-260 * 60))
+    if let archivedDump = store.createCaptureItem(text: "Idea: compare standing desk cable trays", source: .text, createdAt: now.addingTimeInterval(-28 * 3600)) {
+        store.markCaptureProcessed(id: archivedDump.id, target: "archived", now: now.addingTimeInterval(-20 * 3600))
+    }
+
     return store
 }
 
@@ -395,6 +403,7 @@ private func mainAsync() throws {
 
     let specs: [(String, HarborSection, CalendarViewMode?)] = [
         ("today", .today, nil),
+        ("inbox", .inbox, nil),
         ("tasks", .tasks, nil),
         ("habits", .habits, nil),
         ("calendar-week", .calendar, .week),

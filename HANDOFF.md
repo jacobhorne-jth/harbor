@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v5` (including `habits`, `habit_entries`, `shopping_items`, `wish_list_items`, and `birthdays`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 44 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v6` (including `habits`, `habit_entries`, `shopping_items`, `wish_list_items`, `birthdays`, and `capture_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 47 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -40,6 +40,9 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
+- Added universal **Quick Capture** (`QuickCaptureBar` with live macOS `SFSpeechRecognizer` + `AVAudioEngine` microphone dictation and privacy usage descriptions in `build-app.sh`) on `Today` and the dedicated minimal **Inbox** (`⌘2`) view (`InboxView`), backed by schema `v6` `capture_items` (`CaptureItem`, tombstone deletion, JSON export, and `CaptureTests`), plus optional `onSaved` callback on `EventEditorSheet`.
+- Renamed `Inbox` inside `TasksView` to `Have to Do` (`Today`, `Upcoming`, `Have to Do`, divider, `Want to Do`) so it stays distinct from the top-level Capture `Inbox`, and removed the redundant `+ New ⌘N` sidebar button and `+ Add` Today header button.
+- Installed and verified the ad-hoc signed app bundle at `/Applications/Harbor.app`.
 - Added offline US federal holidays and common observances (`USHolidays`), schema `v5` `birthdays` table with `BirthdaysSheet` (keeping full name and optional birth year inputs while displaying first name only and no age on calendar entries), `Holidays` and `Birthdays` toggles in `CalendarMiniSidebar` and `SettingsView`, rendering across Week/Month/Agenda views, JSON export support, and `BirthdayHolidayTests`.
 - Removed visible top/bottom resize pill bars on calendar events while preserving invisible `8pt` drag-to-resize hit zones, added custom 4-arrow move cursor (`HarborCursors`) with draggable `EventQuickCard` and `QuickEventPopover` popups, and enforced pointing-hand cursors on task rows and popup buttons.
 - Added editable habit `Start date` (`createdAt` persisted on update), retroactive pre-start avoidance cycling (clean first), explicit `Clean` / `Slipped` / `Rest / Skip` buttons in `HabitDayEditorSheet`, and unit tests verifying midnight auto-completion for avoidance habits.
@@ -76,6 +79,6 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
-- `swift test` passed 44/44 tests across 10 suites.
-- Inspected updated Light/Dark snapshots for Today, Tasks, Calendar (Week, Month, Birthdays Sheet).
-- Rebuilt and ad-hoc signed `build/Harbor.app` with `Assets/AppIcon.icns`.
+- `swift test` passed 47/47 tests across 11 suites.
+- Inspected updated Light/Dark snapshots for Today, Inbox, Tasks, Calendar (Week, Month, Birthdays Sheet).
+- Rebuilt and ad-hoc signed `build/Harbor.app` and installed `/Applications/Harbor.app`.

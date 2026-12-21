@@ -12,6 +12,7 @@ public struct EventEditorSheet: View {
     @State private var showingNewLabel = false
     @FocusState private var titleFocused: Bool
     let isNew: Bool
+    let onSaved: ((CalendarEvent) -> Void)?
 
     private let reminderOptions: [(String, Int?)] = [
         ("No reminder", nil),
@@ -23,10 +24,11 @@ public struct EventEditorSheet: View {
         ("1 day before", 1440)
     ]
 
-    public init(store: HarborStore, event: CalendarEvent, isNew: Bool) {
+    public init(store: HarborStore, event: CalendarEvent, isNew: Bool, onSaved: ((CalendarEvent) -> Void)? = nil) {
         self.store = store
         self._draft = State(initialValue: event)
         self.isNew = isNew
+        self.onSaved = onSaved
     }
 
     public var body: some View {
@@ -373,7 +375,7 @@ public struct EventEditorSheet: View {
         guard !trimmed.isEmpty else { return }
         draft.title = trimmed
         if isNew {
-            store.createEvent(
+            if let created = store.createEvent(
                 title: draft.title,
                 notes: draft.notes,
                 location: draft.location,
@@ -385,9 +387,12 @@ public struct EventEditorSheet: View {
                 recurrence: draft.recurrence,
                 reminderMinutes: draft.reminderMinutes,
                 linkedTaskID: draft.linkedTaskID
-            )
+            ) {
+                onSaved?(created)
+            }
         } else {
             store.updateEvent(draft)
+            onSaved?(draft)
         }
     }
 }

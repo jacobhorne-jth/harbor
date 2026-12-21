@@ -3,9 +3,9 @@ import UniformTypeIdentifiers
 import HarborCore
 
 public enum TasksFilter: Hashable, Identifiable {
-    case inbox
     case today
     case upcoming
+    case haveToDo
     case wantToDo
     case category(UUID)
     case completed
@@ -13,9 +13,9 @@ public enum TasksFilter: Hashable, Identifiable {
 
     public var id: String {
         switch self {
-        case .inbox: return "inbox"
         case .today: return "today"
         case .upcoming: return "upcoming"
+        case .haveToDo: return "haveToDo"
         case .wantToDo: return "wantToDo"
         case .category(let id): return "cat_\(id.uuidString)"
         case .completed: return "completed"
@@ -25,9 +25,9 @@ public enum TasksFilter: Hashable, Identifiable {
 
     public func title(categoriesByID: [UUID: HarborCategory]) -> String {
         switch self {
-        case .inbox: return "Inbox"
         case .today: return "Today"
         case .upcoming: return "Upcoming"
+        case .haveToDo: return "Have to Do"
         case .wantToDo: return "Want to Do"
         case .category(let id): return categoriesByID[id]?.name ?? "Category"
         case .completed: return "Completed"
@@ -51,7 +51,7 @@ public struct TasksView: View {
     @State private var colorPopoverCategoryID: UUID? = nil
     private let nowReference: Date?
 
-    public init(store: HarborStore, initialFilter: TasksFilter = .inbox, nowReference: Date? = nil) {
+    public init(store: HarborStore, initialFilter: TasksFilter = .haveToDo, nowReference: Date? = nil) {
         self.store = store
         self._selectedFilter = State(initialValue: initialFilter)
         self.nowReference = nowReference
@@ -103,7 +103,7 @@ public struct TasksView: View {
             VStack(alignment: .leading, spacing: 3) {
                 filterRow(.today, icon: "sun.max", count: todayCount)
                 filterRow(.upcoming, icon: "calendar", count: upcomingCount)
-                filterRow(.inbox, icon: "tray", count: inboxCount)
+                filterRow(.haveToDo, icon: "checkmark.circle", count: haveToDoCount)
 
                 Rectangle()
                     .fill(HarborTheme.borderSubtle(colorScheme))
@@ -303,12 +303,12 @@ public struct TasksView: View {
             Button("Edit…") { editingCategory = category }
             Button("Change color…") { colorPopoverCategoryID = category.id }
             Button("Archive") {
-                if selectedFilter == .category(category.id) { selectedFilter = .inbox }
+                if selectedFilter == .category(category.id) { selectedFilter = .haveToDo }
                 store.archiveCategory(id: category.id, archived: true)
             }
             Divider()
             Button("Delete", role: .destructive) {
-                if selectedFilter == .category(category.id) { selectedFilter = .inbox }
+                if selectedFilter == .category(category.id) { selectedFilter = .haveToDo }
                 store.deleteCategory(id: category.id)
             }
         }
@@ -591,7 +591,7 @@ public struct TasksView: View {
 
     private var showListTag: Bool {
         switch selectedFilter {
-        case .inbox, .category, .completed, .trash: return true
+        case .haveToDo, .category, .completed, .trash: return true
         default: return false
         }
     }
@@ -603,8 +603,8 @@ public struct TasksView: View {
         return store.tasks.filter { task in
             let matchesFilter: Bool
             switch selectedFilter {
-            case .inbox:
-                // Inbox shows all active default (Have to Do) tasks.
+            case .haveToDo:
+                // Have to Do shows all active default tasks regardless of category or date.
                 matchesFilter = task.isActive && task.listType == .haveToDo
             case .today:
                 // Today shows default (Have to Do) tasks dated for today (including overdue).
@@ -646,7 +646,7 @@ public struct TasksView: View {
         }
     }
 
-    private var inboxCount: Int { store.tasks.filter { $0.isActive && $0.listType == .haveToDo }.count }
+    private var haveToDoCount: Int { store.tasks.filter { $0.isActive && $0.listType == .haveToDo }.count }
     private var todayCount: Int {
         let todayStart = Calendar.current.startOfDay(for: currentNow)
         return store.tasks.filter { task in

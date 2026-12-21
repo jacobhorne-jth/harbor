@@ -2,6 +2,7 @@ import Foundation
 
 public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable {
     case today
+    case inbox
     case calendar
     case tasks
     case habits
@@ -14,6 +15,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
     public var title: String {
         switch self {
         case .today: return "Today"
+        case .inbox: return "Inbox"
         case .calendar: return "Calendar"
         case .tasks: return "Tasks"
         case .habits: return "Habits"
@@ -26,6 +28,7 @@ public enum HarborSection: String, Codable, CaseIterable, Sendable, Identifiable
     public var systemImage: String {
         switch self {
         case .today: return "sun.max"
+        case .inbox: return "tray"
         case .calendar: return "calendar"
         case .tasks: return "checkmark.circle"
         case .habits: return "flame"

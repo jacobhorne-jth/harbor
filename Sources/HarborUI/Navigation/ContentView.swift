@@ -201,10 +201,13 @@ public struct ContentView: View {
                 onEditTimeBlock: { block in
                     editingTimeBlock = block
                 },
+                onOpenInbox: { selection = .inbox },
                 onOpenCalendar: { selection = .calendar },
                 onOpenTasks: { selection = .tasks },
                 onOpenHabits: { selection = .habits }
             )
+        case .inbox:
+            InboxView(store: store, nowReference: effectiveNow)
         case .calendar:
             CalendarView(store: store, initialDate: effectiveNow, nowReference: effectiveNow)
         case .tasks:

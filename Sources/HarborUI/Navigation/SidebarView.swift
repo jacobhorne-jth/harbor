@@ -19,40 +19,14 @@ public struct SidebarView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Prominent New button
-            Button(action: onQuickAdd) {
-                HStack(spacing: 8) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12.5, weight: .bold))
-                    Text("New")
-                        .font(.system(size: 14, weight: .semibold))
-                    Spacer()
-                    Text("⌘N")
-                        .font(.system(size: 11.5, weight: .medium).monospaced())
-                        .opacity(0.65)
-                }
-                .padding(.horizontal, 12)
-                .frame(height: 36)
-                .frame(maxWidth: .infinity)
-                .background(
-                    HarborTheme.inkPrimary(colorScheme),
-                    in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
-                )
-                .foregroundStyle(HarborTheme.inkOnPrimary(colorScheme))
-            }
-            .buttonStyle(.plain)
-            .harborCursor(.pointingHand)
-            .padding(.horizontal, 12)
-            .padding(.top, 18)
-            .padding(.bottom, 18)
-
             // Primary navigation
             VStack(spacing: 3) {
-                ForEach([HarborSection.today, .calendar, .tasks, .habits, .timeBlocks, .lists]) { section in
+                ForEach([HarborSection.today, .inbox, .calendar, .tasks, .habits, .timeBlocks, .lists]) { section in
                     navRow(section)
                 }
             }
             .padding(.horizontal, 12)
+            .padding(.top, 18)
 
             Spacer(minLength: 8)
 
@@ -86,7 +60,20 @@ public struct SidebarView: View {
 
                 Spacer()
 
-                if section == .tasks {
+                if section == .inbox {
+                    let count = store.pendingCaptureItems.count
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(
+                                isSelected ? HarborTheme.controlSurface(colorScheme) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: HarborTheme.chipRadius)
+                            )
+                    }
+                } else if section == .tasks {
                     let count = TodayPlanner.tasksForTodayList(tasks: store.tasks).count
                     if count > 0 {
                         Text("\(count)")

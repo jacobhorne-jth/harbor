@@ -57,6 +57,10 @@ cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
   <string>14.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>NSMicrophoneUsageDescription</key>
+  <string>Harbor uses the microphone to transcribe quick voice captures into your inbox.</string>
+  <key>NSSpeechRecognitionUsageDescription</key>
+  <string>Harbor uses speech recognition to convert quick voice captures into text.</string>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
 </dict>

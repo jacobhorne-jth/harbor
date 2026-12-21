@@ -29,6 +29,7 @@ public final class HarborStore {
     public private(set) var shoppingItems: [ShoppingItem] = []
     public private(set) var wishListItems: [WishListItem] = []
     public private(set) var birthdays: [Birthday] = []
+    public private(set) var captureItems: [CaptureItem] = []
     public var settings: AppSettings = .default
 
     public var lastError: String?
@@ -59,6 +60,7 @@ public final class HarborStore {
             shoppingItems = try repository.fetchShoppingItems()
             wishListItems = try repository.fetchWishListItems()
             birthdays = try repository.fetchBirthdays()
+            captureItems = try repository.fetchCaptureItems()
             settings = try repository.fetchSettings()
             lastError = nil
         } catch {
@@ -984,6 +986,139 @@ public final class HarborStore {
         }
     }
 
+    // MARK: - Capture Items (Universal Inbox)
+
+    public var pendingCaptureItems: [CaptureItem] {
+        captureItems.filter { !$0.isProcessed }
+    }
+
+    public var processedCaptureItems: [CaptureItem] {
+        captureItems
+            .filter(\.isProcessed)
+            .sorted { ($0.processedAt ?? $0.updatedAt) > ($1.processedAt ?? $1.updatedAt) }
+    }
+
+    @discardableResult
+    public func createCaptureItem(
+        text: String,
+        source: CaptureSource = .text,
+        createdAt: Date = Date()
+    ) -> CaptureItem? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let item = CaptureItem(
+            text: trimmed,
+            source: source,
+            createdAt: createdAt,
+            updatedAt: createdAt
+        )
+        persist {
+            try repository.saveCaptureItem(item)
+            captureItems = try repository.fetchCaptureItems()
+        }
+        return item
+    }
+
+    public func updateCaptureItem(_ item: CaptureItem) {
+        var copy = item
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveCaptureItem(copy)
+            captureItems = try repository.fetchCaptureItems()
+        }
+    }
+
+    public func deleteCaptureItem(id: UUID) {
+        persist {
+            try repository.deleteCaptureItem(id: id)
+            captureItems = try repository.fetchCaptureItems()
+        }
+    }
+
+    public func markCaptureProcessed(
+        id: UUID,
+        target: String,
+        recordID: UUID? = nil,
+        now: Date = Date()
+    ) {
+        guard var item = captureItems.first(where: { $0.id == id }) else { return }
+        item.processedAt = now
+        item.processedTarget = target
+        item.processedRecordID = recordID
+        item.updatedAt = now
+        persist {
+            try repository.saveCaptureItem(item)
+            captureItems = try repository.fetchCaptureItems()
+        }
+    }
+
+    public func restoreCaptureItem(id: UUID) {
+        guard var item = captureItems.first(where: { $0.id == id }) else { return }
+        item.processedAt = nil
+        item.processedTarget = nil
+        item.processedRecordID = nil
+        item.updatedAt = Date()
+        persist {
+            try repository.saveCaptureItem(item)
+            captureItems = try repository.fetchCaptureItems()
+        }
+    }
+
+    /// Promotes a capture directly into a task (parsing any natural-language dates/recurrence).
+    @discardableResult
+    public func promoteCaptureToTask(
+        id: UUID,
+        listType: TaskListType = .haveToDo,
+        categoryID: UUID? = nil,
+        referenceDate: Date = Date()
+    ) -> TaskItem? {
+        guard let item = captureItems.first(where: { $0.id == id }) else { return nil }
+        let parsed = NaturalDateParser.parse(item.text, referenceDate: referenceDate)
+        let title = parsed.title.isEmpty ? item.text : parsed.title
+        guard let task = createTask(
+            title: title,
+            listType: listType,
+            categoryID: categoryID,
+            scheduledDate: parsed.scheduledDate,
+            scheduledHasTime: parsed.scheduledHasTime,
+            recurrence: parsed.recurrence
+        ) else { return nil }
+        markCaptureProcessed(id: id, target: "task", recordID: task.id, now: referenceDate)
+        return task
+    }
+
+    @discardableResult
+    public func promoteCaptureToShoppingItem(
+        id: UUID,
+        listName: String = "Shopping",
+        categoryID: UUID? = nil,
+        now: Date = Date()
+    ) -> ShoppingItem? {
+        guard let item = captureItems.first(where: { $0.id == id }) else { return nil }
+        guard let shopping = createShoppingItem(
+            name: item.text,
+            listName: listName,
+            categoryID: categoryID
+        ) else { return nil }
+        markCaptureProcessed(id: id, target: "shopping", recordID: shopping.id, now: now)
+        return shopping
+    }
+
+    @discardableResult
+    public func promoteCaptureToWishListItem(
+        id: UUID,
+        categoryID: UUID? = nil,
+        now: Date = Date()
+    ) -> WishListItem? {
+        guard let item = captureItems.first(where: { $0.id == id }) else { return nil }
+        guard let wish = createWishListItem(
+            name: item.text,
+            categoryID: categoryID
+        ) else { return nil }
+        markCaptureProcessed(id: id, target: "wishlist", recordID: wish.id, now: now)
+        return wish
+    }
+
     // MARK: - Export
 
     public func exportJSONData() throws -> Data {
@@ -1001,6 +1136,7 @@ public final class HarborStore {
             shoppingItems: shoppingItems,
             wishListItems: wishListItems,
             birthdays: birthdays,
+            captureItems: captureItems,
             settings: settings
         )
         return try ExportService.encodeJSON(bundle)

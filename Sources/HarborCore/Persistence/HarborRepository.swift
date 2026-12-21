@@ -752,6 +752,62 @@ public final class HarborRepository {
         }
     }
 
+    // MARK: - Capture Items (Universal Inbox)
+
+    public func fetchCaptureItems() throws -> [CaptureItem] {
+        let rows: [CaptureItem?] = try database.query("""
+            SELECT id, text, source, processed_at, processed_target, processed_record_id, created_at, updated_at
+            FROM capture_items
+            ORDER BY created_at DESC;
+        """) { row -> CaptureItem? in
+            guard let id = row.uuid(0),
+                  let text = row.string(1) else {
+                return nil
+            }
+            return CaptureItem(
+                id: id,
+                text: text,
+                source: CaptureSource(rawValue: row.string(2) ?? "") ?? .text,
+                processedAt: row.date(3),
+                processedTarget: row.string(4),
+                processedRecordID: row.uuid(5),
+                createdAt: row.date(6) ?? Date(),
+                updatedAt: row.date(7) ?? Date()
+            )
+        }
+        return rows.compactMap { $0 }
+    }
+
+    public func saveCaptureItem(_ item: CaptureItem) throws {
+        try database.run("""
+            INSERT INTO capture_items (id, text, source, processed_at, processed_target, processed_record_id, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                text = excluded.text,
+                source = excluded.source,
+                processed_at = excluded.processed_at,
+                processed_target = excluded.processed_target,
+                processed_record_id = excluded.processed_record_id,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(item.id),
+            .text(item.text),
+            .text(item.source.rawValue),
+            item.processedAt.map { .date($0) } ?? .null,
+            item.processedTarget.map { .text($0) } ?? .null,
+            item.processedRecordID.map { .uuid($0) } ?? .null,
+            .date(item.createdAt),
+            .date(item.updatedAt)
+        ])
+    }
+
+    public func deleteCaptureItem(id: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM capture_items WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "capture_item", recordID: id)
+        }
+    }
+
     // MARK: - Settings
 
     public func fetchSettings() throws -> AppSettings {

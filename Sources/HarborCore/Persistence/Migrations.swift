@@ -7,7 +7,7 @@ public struct SchemaMigration: Sendable {
 }
 
 public enum DatabaseMigrations {
-    public static let currentVersion = 5
+    public static let currentVersion = 6
 
     public static let all: [SchemaMigration] = [
         SchemaMigration(
@@ -249,6 +249,27 @@ public enum DatabaseMigrations {
                 """,
                 """
                 CREATE INDEX IF NOT EXISTS idx_birthdays_month_day ON birthdays(month, day);
+                """
+            ]
+        ),
+        SchemaMigration(
+            version: 6,
+            name: "capture_items",
+            statements: [
+                """
+                CREATE TABLE IF NOT EXISTS capture_items (
+                    id TEXT PRIMARY KEY NOT NULL,
+                    text TEXT NOT NULL,
+                    source TEXT NOT NULL DEFAULT 'text',
+                    processed_at REAL,
+                    processed_target TEXT,
+                    processed_record_id TEXT,
+                    created_at REAL NOT NULL,
+                    updated_at REAL NOT NULL
+                );
+                """,
+                """
+                CREATE INDEX IF NOT EXISTS idx_capture_items_status ON capture_items(processed_at, created_at DESC);
                 """
             ]
         )

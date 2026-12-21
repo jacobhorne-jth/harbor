@@ -6,6 +6,7 @@ public struct TodayView: View {
     @Bindable public var store: HarborStore
     public let onQuickAdd: () -> Void
     public let onEditTimeBlock: (TimeBlock) -> Void
+    public let onOpenInbox: () -> Void
     public let onOpenCalendar: () -> Void
     public let onOpenTasks: () -> Void
     public let onOpenHabits: () -> Void
@@ -23,6 +24,7 @@ public struct TodayView: View {
         nowReference: Date? = nil,
         onQuickAdd: @escaping () -> Void,
         onEditTimeBlock: @escaping (TimeBlock) -> Void,
+        onOpenInbox: @escaping () -> Void = {},
         onOpenCalendar: @escaping () -> Void,
         onOpenTasks: @escaping () -> Void,
         onOpenHabits: @escaping () -> Void = {}
@@ -31,6 +33,7 @@ public struct TodayView: View {
         self.nowReference = nowReference
         self.onQuickAdd = onQuickAdd
         self.onEditTimeBlock = onEditTimeBlock
+        self.onOpenInbox = onOpenInbox
         self.onOpenCalendar = onOpenCalendar
         self.onOpenTasks = onOpenTasks
         self.onOpenHabits = onOpenHabits
@@ -49,6 +52,13 @@ public struct TodayView: View {
             if isWide {
                 VStack(alignment: .leading, spacing: 18) {
                     header(now: now)
+
+                    QuickCaptureBar(
+                        store: store,
+                        placeholder: "Capture anything…",
+                        showsInboxLink: true,
+                        onOpenInbox: onOpenInbox
+                    )
 
                     if let activeBlock = store.activeTimeBlock {
                         ActiveTimeBlockBar(
@@ -105,6 +115,13 @@ public struct TodayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
                         header(now: now)
+
+                        QuickCaptureBar(
+                            store: store,
+                            placeholder: "Capture anything…",
+                            showsInboxLink: true,
+                            onOpenInbox: onOpenInbox
+                        )
 
                         if let activeBlock = store.activeTimeBlock {
                             ActiveTimeBlockBar(
@@ -204,15 +221,6 @@ public struct TodayView: View {
                 .foregroundStyle(.primary)
 
             Spacer()
-
-            Button(action: onQuickAdd) {
-                HStack(spacing: 6) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 12, weight: .bold))
-                    Text("Add")
-                }
-            }
-            .buttonStyle(HarborPrimaryButtonStyle())
         }
         .padding(.bottom, 2)
     }

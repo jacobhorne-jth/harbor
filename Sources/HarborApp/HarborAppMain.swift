@@ -63,30 +63,35 @@ struct HarborApp: App {
                 }
                 .keyboardShortcut("1", modifiers: [.command])
 
+                Button("Inbox") {
+                    NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.inbox)
+                }
+                .keyboardShortcut("2", modifiers: [.command])
+
                 Button("Calendar") {
                     NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.calendar)
                 }
-                .keyboardShortcut("2", modifiers: [.command])
+                .keyboardShortcut("3", modifiers: [.command])
 
                 Button("Tasks") {
                     NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.tasks)
                 }
-                .keyboardShortcut("3", modifiers: [.command])
+                .keyboardShortcut("4", modifiers: [.command])
 
                 Button("Habits") {
                     NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.habits)
                 }
-                .keyboardShortcut("4", modifiers: [.command])
+                .keyboardShortcut("5", modifiers: [.command])
 
                 Button("Time Blocks") {
                     NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.timeBlocks)
                 }
-                .keyboardShortcut("5", modifiers: [.command])
+                .keyboardShortcut("6", modifiers: [.command])
 
                 Button("Lists") {
                     NotificationCenter.default.post(name: .harborNavigate, object: HarborSection.lists)
                 }
-                .keyboardShortcut("6", modifiers: [.command])
+                .keyboardShortcut("7", modifiers: [.command])
 
                 Divider()
 
