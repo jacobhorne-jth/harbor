@@ -11,6 +11,7 @@ public struct TaskEditorView: View {
     @State private var hasDue: Bool
     @State private var dueDate: Date
     @State private var newSubtaskTitle: String = ""
+    @FocusState private var titleFocused: Bool
 
     public init(store: HarborStore, task: TaskItem) {
         self.store = store
@@ -28,6 +29,16 @@ public struct TaskEditorView: View {
                     TextField("Task title", text: $draft.title)
                         .textFieldStyle(.plain)
                         .font(.system(size: 17, weight: .semibold))
+                        .focused($titleFocused)
+                        .onSubmit(handleTitleSubmit)
+                        .onKeyPress(.tab) {
+                            guard let query = CategoryMention.activeQuery(in: draft.title),
+                                  let first = CategoryMention.matches(for: query, in: store.activeCategories).first else {
+                                return .ignored
+                            }
+                            applyMentionCategory(first)
+                            return .handled
+                        }
                         .padding(.horizontal, 12)
                         .padding(.vertical, 10)
                         .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: HarborTheme.controlRadius))
@@ -35,6 +46,15 @@ public struct TaskEditorView: View {
                             RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
                                 .strokeBorder(HarborTheme.hairline, lineWidth: 1)
                         )
+
+                    if let query = CategoryMention.activeQuery(in: draft.title) {
+                        let matches = CategoryMention.matches(for: query, in: store.activeCategories)
+                        if !matches.isEmpty {
+                            CategoryMentionStrip(categories: matches) { cat in
+                                applyMentionCategory(cat)
+                            }
+                        }
+                    }
 
                     TextField("Notes", text: $draft.notes, axis: .vertical)
                         .textFieldStyle(.plain)
@@ -254,6 +274,24 @@ public struct TaskEditorView: View {
             .font(.caption)
             .foregroundStyle(.secondary)
             .frame(width: 72, alignment: .leading)
+    }
+
+    private func applyMentionCategory(_ category: HarborCategory) {
+        draft.categoryID = category.id
+        draft.title = CategoryMention.strippingActiveMention(from: draft.title)
+        titleFocused = true
+    }
+
+    private func handleTitleSubmit() {
+        if let query = CategoryMention.activeQuery(in: draft.title),
+           !query.isEmpty,
+           let first = CategoryMention.matches(for: query, in: store.activeCategories).first {
+            applyMentionCategory(first)
+            return
+        }
+        guard !draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        save()
+        dismiss()
     }
 
     private func addSubtask() {

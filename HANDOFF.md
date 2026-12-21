@@ -2,7 +2,7 @@
 
 ## Current Status
 
-V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v4` (including `habits`, `habit_entries`, `shopping_items`, and `wish_list_items`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 38 unit tests pass, and Light/Dark UI snapshots have been visually verified.
+V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `HarborSnapshot`, and `HarborCoreTests`, with sync-readiness schema `v5` (including `habits`, `habit_entries`, `shopping_items`, `wish_list_items`, and `birthdays`) in place and the expanded multi-phase roadmap documented in `PROJECT_CONTEXT.md`. All targets build cleanly, all 44 unit tests pass, and Light/Dark UI snapshots have been visually verified.
 
 ## Implemented
 
@@ -40,6 +40,13 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 
 ## Recent Changes
 
+- Added offline US federal holidays and common observances (`USHolidays`), schema `v5` `birthdays` table with `BirthdaysSheet` (keeping full name and optional birth year inputs while displaying first name only and no age on calendar entries), `Holidays` and `Birthdays` toggles in `CalendarMiniSidebar` and `SettingsView`, rendering across Week/Month/Agenda views, JSON export support, and `BirthdayHolidayTests`.
+- Removed visible top/bottom resize pill bars on calendar events while preserving invisible `8pt` drag-to-resize hit zones, added custom 4-arrow move cursor (`HarborCursors`) with draggable `EventQuickCard` and `QuickEventPopover` popups, and enforced pointing-hand cursors on task rows and popup buttons.
+- Added editable habit `Start date` (`createdAt` persisted on update), retroactive pre-start avoidance cycling (clean first), explicit `Clean` / `Slipped` / `Rest / Skip` buttons in `HabitDayEditorSheet`, and unit tests verifying midnight auto-completion for avoidance habits.
+- Added automatic live minute clock in `ContentView` (refreshing on wake, midnight, and system clock changes) and propagated `effectiveNow` to all views while preserving fixed `nowReference` for `HarborSnapshot`.
+- Extracted shared `CategoryMention` / `CategoryMentionStrip` for inline `@category` autocomplete (`Tab` fill, click, and `Return` apply) in both `TaskQuickComposer` and `TaskEditorView`, auto-focused the expanded composer immediately on click, and kept `TaskRowView` hover action bars open while category/date popovers are active.
+- Removed the redundant `Have to Do` row from `TasksView`'s sidebar (everything defaults to `Have to Do`, so `Today`, `Upcoming`, and `Inbox` show default tasks while `Want to Do` remains separate), reordered the top group to `Today`, `Upcoming`, `Inbox`, and defaulted `TasksView` to `Inbox`.
+- Added a current-time red indicator line and clearly faded past event blocks (legible in both Light and Dark modes) to `TodayView`'s Schedule panel.
 - Implemented `Lists` module containing **Shopping List** (multi-list filter pills, zero-friction entry, optional quantity/store/category, purchase history with one-click `Re-add`) and **Wish List** (clickable links, optional price/priority/notes/category, recoverable purchased list), backed by schema `v4` (`shopping_items`, `wish_list_items`, sync tombstones, JSON export), sidebar `⌘6`, and unit tests.
 - Matched calendar event colors to the user's reference (`#9D7BAD` / `#6F72BD` soft-lifted opaque tones with consistent crisp dark ink `#131418`, zero white text), added native AppKit `HarborCursor` rects (`pointingHand` hover, `closedHand` dragging, `resizeUpDown` on both top and bottom resize edges), fixed drag jitter by running move/top-resize/bottom-resize/draft gestures with `.highPriorityGesture` in `.named("calendarGrid")` coordinate space, and enabled dragging draft preview tiles before saving.
 - Implemented `Habits` module (schema `v3` `habits` + `habit_entries`, `HabitAnalytics` with streak/rest-day/avoidance/weekly-frequency logic, `HabitsView` with 7/14/30-day colorful green/yellow/red matrix, `HabitEditorSheet`, sidebar `⌘4`, JSON export, and unit tests), including proportional amber fill bars with ratio labels (`4/8`, `5/8`) on partial squares, `Mark Done` context-menu action, live `value/target` subtitles, and softly faded `30D` percentages.
@@ -69,6 +76,6 @@ V1 of Harbor is implemented across `HarborCore`, `HarborUI`, `HarborApp`, `Harbo
 ## Verification
 
 - `swift build` succeeded cleanly with zero warnings or errors.
-- `swift test` passed 36/36 tests across 9 suites.
-- Inspected updated Light/Dark snapshots for Calendar (Week, Month, Popover).
+- `swift test` passed 44/44 tests across 10 suites.
+- Inspected updated Light/Dark snapshots for Today, Tasks, Calendar (Week, Month, Birthdays Sheet).
 - Rebuilt and ad-hoc signed `build/Harbor.app` with `Assets/AppIcon.icns`.

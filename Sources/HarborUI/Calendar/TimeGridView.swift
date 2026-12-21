@@ -6,11 +6,13 @@ public struct TimeGridView: View {
     @Bindable public var store: HarborStore
     public let days: [Date]
     public let occurrences: [CalendarEventOccurrence]
+    public var specialDays: [CalendarSpecialDay] = []
     public var nowReference: Date = Date()
     @Binding public var pendingCreation: PendingSlotCreation?
     public let onCreateSlot: (Date, Date, Int) -> Void
     public let onSelectEvent: (CalendarEvent) -> Void
     public let onSelectTask: (TaskItem) -> Void
+    public var onSelectBirthday: (() -> Void)? = nil
     public let onSavePending: () -> Void
     public let onMoreOptionsPending: () -> Void
 
@@ -57,22 +59,26 @@ public struct TimeGridView: View {
         store: HarborStore,
         days: [Date],
         occurrences: [CalendarEventOccurrence],
+        specialDays: [CalendarSpecialDay] = [],
         nowReference: Date = Date(),
         pendingCreation: Binding<PendingSlotCreation?> = .constant(nil),
         onCreateSlot: @escaping (Date, Date, Int) -> Void,
         onSelectEvent: @escaping (CalendarEvent) -> Void,
         onSelectTask: @escaping (TaskItem) -> Void,
+        onSelectBirthday: (() -> Void)? = nil,
         onSavePending: @escaping () -> Void = {},
         onMoreOptionsPending: @escaping () -> Void = {}
     ) {
         self.store = store
         self.days = days
         self.occurrences = occurrences
+        self.specialDays = specialDays
         self.nowReference = nowReference
         self._pendingCreation = pendingCreation
         self.onCreateSlot = onCreateSlot
         self.onSelectEvent = onSelectEvent
         self.onSelectTask = onSelectTask
+        self.onSelectBirthday = onSelectBirthday
         self.onSavePending = onSavePending
         self.onMoreOptionsPending = onMoreOptionsPending
     }
@@ -155,6 +161,8 @@ public struct TimeGridView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     ForEach(items.prefix(visibleCount)) { item in
                                         switch item {
+                                        case .special(let special):
+                                            specialDayPill(special)
                                         case .event(let occ):
                                             allDayPill(occ)
                                         case .task(let task, let isDeadline):
@@ -528,7 +536,6 @@ public struct TimeGridView: View {
         let isResizingBottom = isResizing && resizingEdge == .bottom
         let isHovered = hoveredEventID == event.id
         let isSelected = selectedEventID == event.id
-        let isResizeHovered = hoveredResizeEventID == event.id
 
         let baseFill = HarborTheme.eventFillColor(
             for: event.categoryID,
@@ -639,7 +646,7 @@ public struct TimeGridView: View {
                 y: isMoving || isResizing ? 4 : 1.5
             )
             .contentShape(Rectangle())
-            .harborCursor(isMoving ? .closedHand : .openHand)
+            .modifier(EventBodyCursorModifier(isDragging: isMoving))
             .onHover { hovering in
                 withAnimation(.easeOut(duration: 0.12)) {
                     hoveredEventID = hovering ? event.id : (hoveredEventID == event.id ? nil : hoveredEventID)
@@ -700,22 +707,15 @@ public struct TimeGridView: View {
                     }
             )
 
-            // Responsive TOP resize handle
+            // Invisible top resize hit zone (keeps native resize cursor and drag gesture)
             VStack(spacing: 0) {
-                ZStack {
-                    Color.clear
-                    Capsule()
-                        .fill(inkColor.opacity(isResizingTop ? 0.85 : 0.55))
-                        .frame(width: 24, height: 2.5)
-                        .opacity(isHovered || isResizeHovered || isResizingTop ? 1 : 0)
-                        .padding(.top, 2)
-                }
-                .frame(height: 8)
-                .contentShape(Rectangle())
-                .harborResizeCursor(top: true)
-                .onHover { hovering in
-                    hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
-                }
+                Color.clear
+                    .frame(height: 8)
+                    .contentShape(Rectangle())
+                    .harborResizeCursor(top: true)
+                    .onHover { hovering in
+                        hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
+                    }
                 .highPriorityGesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
                         .onChanged { value in
@@ -745,21 +745,14 @@ public struct TimeGridView: View {
 
                 Spacer(minLength: 0)
 
-                // Responsive BOTTOM resize handle
-                ZStack {
-                    Color.clear
-                    Capsule()
-                        .fill(inkColor.opacity(isResizingBottom ? 0.85 : 0.55))
-                        .frame(width: 24, height: 2.5)
-                        .opacity(isHovered || isResizeHovered || isResizingBottom ? 1 : 0)
-                        .padding(.bottom, 2)
-                }
-                .frame(height: 8)
-                .contentShape(Rectangle())
-                .harborResizeCursor(top: false)
-                .onHover { hovering in
-                    hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
-                }
+                // Invisible bottom resize hit zone
+                Color.clear
+                    .frame(height: 8)
+                    .contentShape(Rectangle())
+                    .harborResizeCursor(top: false)
+                    .onHover { hovering in
+                        hoveredResizeEventID = hovering ? event.id : (hoveredResizeEventID == event.id ? nil : hoveredResizeEventID)
+                    }
                 .highPriorityGesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
                         .onChanged { value in
@@ -886,7 +879,7 @@ public struct TimeGridView: View {
             )
             .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.42 : 0.18), radius: 10, y: 4)
             .contentShape(Rectangle())
-            .harborCursor(isDraggingPending ? .closedHand : .openHand)
+            .modifier(EventBodyCursorModifier(isDragging: isDraggingPending))
             .highPriorityGesture(
                 DragGesture(minimumDistance: 3, coordinateSpace: .named("calendarGrid"))
                     .onChanged { value in
@@ -914,22 +907,15 @@ public struct TimeGridView: View {
                     }
             )
 
-            // Draft top + bottom resize handles (with native resize cursors)
+            // Invisible draft top + bottom resize hit zones (keeps native resize cursors)
             VStack(spacing: 0) {
-                ZStack {
-                    Color.clear
-                    Capsule()
-                        .fill(inkColor.opacity(isResizingTop ? 0.85 : 0.55))
-                        .frame(width: 24, height: 2.5)
-                        .opacity(hoveredPendingResize == .top || isResizingTop ? 1 : 0)
-                        .padding(.top, 2)
-                }
-                .frame(height: 8)
-                .contentShape(Rectangle())
-                .harborResizeCursor(top: true)
-                .onHover { hovering in
-                    hoveredPendingResize = hovering ? .top : (hoveredPendingResize == .top ? nil : hoveredPendingResize)
-                }
+                Color.clear
+                    .frame(height: 8)
+                    .contentShape(Rectangle())
+                    .harborResizeCursor(top: true)
+                    .onHover { hovering in
+                        hoveredPendingResize = hovering ? .top : (hoveredPendingResize == .top ? nil : hoveredPendingResize)
+                    }
                 .highPriorityGesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
                         .onChanged { value in
@@ -953,20 +939,13 @@ public struct TimeGridView: View {
 
                 Spacer(minLength: 0)
 
-                ZStack {
-                    Color.clear
-                    Capsule()
-                        .fill(inkColor.opacity(isResizingBottom ? 0.85 : 0.55))
-                        .frame(width: 24, height: 2.5)
-                        .opacity(hoveredPendingResize == .bottom || isResizingBottom ? 1 : 0)
-                        .padding(.bottom, 2)
-                }
-                .frame(height: 8)
-                .contentShape(Rectangle())
-                .harborResizeCursor(top: false)
-                .onHover { hovering in
-                    hoveredPendingResize = hovering ? .bottom : (hoveredPendingResize == .bottom ? nil : hoveredPendingResize)
-                }
+                Color.clear
+                    .frame(height: 8)
+                    .contentShape(Rectangle())
+                    .harborResizeCursor(top: false)
+                    .onHover { hovering in
+                        hoveredPendingResize = hovering ? .bottom : (hoveredPendingResize == .bottom ? nil : hoveredPendingResize)
+                    }
                 .highPriorityGesture(
                     DragGesture(minimumDistance: 1, coordinateSpace: .named("calendarGrid"))
                         .onChanged { value in
@@ -1075,16 +1054,18 @@ public struct TimeGridView: View {
 
     private var hasAllDayOrTaskRow: Bool {
         days.contains { day in
-            !allDayOccurrences(for: day).isEmpty || !dayTasks(for: day).isEmpty
+            !specialDaysFor(day).isEmpty || !allDayOccurrences(for: day).isEmpty || !dayTasks(for: day).isEmpty
         }
     }
 
     private enum AllDayRowItem: Identifiable {
+        case special(CalendarSpecialDay)
         case event(CalendarEventOccurrence)
         case task(TaskItem, isDeadline: Bool)
 
         var id: String {
             switch self {
+            case .special(let s): return "special_\(s.id)"
             case .event(let occ): return "event_\(occ.id)"
             case .task(let task, let isDeadline): return "task_\(task.id.uuidString)_\(isDeadline)"
             }
@@ -1092,9 +1073,49 @@ public struct TimeGridView: View {
     }
 
     private func allDayRowItems(for day: Date) -> [AllDayRowItem] {
-        var result: [AllDayRowItem] = allDayOccurrences(for: day).map { .event($0) }
+        var result: [AllDayRowItem] = specialDaysFor(day).map { .special($0) }
+        result.append(contentsOf: allDayOccurrences(for: day).map { .event($0) })
         result.append(contentsOf: dayTasks(for: day).map { .task($0.task, isDeadline: $0.isDeadline) })
         return result
+    }
+
+    private func specialDaysFor(_ day: Date) -> [CalendarSpecialDay] {
+        let cal = Calendar.current
+        return specialDays.filter { cal.isDate($0.date, inSameDayAs: day) }
+    }
+
+    @ViewBuilder
+    private func specialDayPill(_ special: CalendarSpecialDay) -> some View {
+        let isBirthday = special.kind == .birthday
+        let color = isBirthday
+            ? Color(red: 0.925, green: 0.282, blue: 0.600)
+            : Color(red: 0.063, green: 0.725, blue: 0.506)
+        let content = HStack(spacing: 4) {
+            if isBirthday {
+                Image(systemName: "birthday.cake.fill")
+                    .font(.system(size: 9.5, weight: .semibold))
+            }
+            Text(special.title)
+                .font(.system(size: 10.5, weight: .semibold))
+                .lineLimit(1)
+        }
+        .foregroundStyle(colorScheme == .dark ? Color.white : color)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 2.5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(colorScheme == .dark ? 0.30 : 0.14), in: RoundedRectangle(cornerRadius: 4))
+        .overlay(
+            RoundedRectangle(cornerRadius: 4)
+                .strokeBorder(color.opacity(colorScheme == .dark ? 0.55 : 0.35), lineWidth: 1)
+        )
+
+        if isBirthday, let onSelectBirthday {
+            Button(action: onSelectBirthday) { content }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+        } else {
+            content
+        }
     }
 
     private func allDayOccurrences(for day: Date) -> [CalendarEventOccurrence] {

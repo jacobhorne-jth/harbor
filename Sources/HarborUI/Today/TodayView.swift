@@ -473,18 +473,24 @@ public struct TodayView: View {
                 .frame(minHeight: scrollsInternally ? 0 : 180)
             } else if scrollsInternally {
                 ScrollView(showsIndicators: true) {
-                    agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
+                    agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems, now: now)
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             } else {
-                agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems)
+                agendaRowsContent(allDayItems: allDayItems, timedItems: timedItems, now: now)
             }
         }
     }
 
-    private func agendaRowsContent(allDayItems: [AgendaItem], timedItems: [AgendaItem]) -> some View {
-        VStack(alignment: .leading, spacing: 7) {
+    private func agendaRowsContent(allDayItems: [AgendaItem], timedItems: [AgendaItem], now: Date) -> some View {
+        let hasCurrent = timedItems.contains { $0.state == .current }
+        let nowInsertIndex: Int? = {
+            guard !timedItems.isEmpty && !hasCurrent else { return nil }
+            return timedItems.firstIndex { $0.state != .past } ?? timedItems.count
+        }()
+
+        return VStack(alignment: .leading, spacing: 7) {
             if !allDayItems.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
                     ForEach(allDayItems) { item in
@@ -493,12 +499,39 @@ public struct TodayView: View {
                 }
             }
 
-            ForEach(timedItems) { item in
+            ForEach(Array(timedItems.enumerated()), id: \.element.id) { index, item in
+                if nowInsertIndex == index {
+                    nowIndicatorLine(now: now)
+                }
                 timedEventBlock(item)
+            }
+
+            if nowInsertIndex == timedItems.count {
+                nowIndicatorLine(now: now)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+
+    private func nowIndicatorLine(now: Date) -> some View {
+        HStack(spacing: 10) {
+            Text(compactShortTime(now))
+                .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                .foregroundStyle(HarborTheme.overdueColor)
+                .frame(width: 60, alignment: .trailing)
+                .lineLimit(1)
+
+            HStack(spacing: 0) {
+                Circle()
+                    .fill(HarborTheme.overdueColor)
+                    .frame(width: 7, height: 7)
+                Rectangle()
+                    .fill(HarborTheme.overdueColor)
+                    .frame(height: 1.5)
+            }
+        }
+        .padding(.vertical, 1)
     }
 
     private func allDayBlock(_ item: AgendaItem) -> some View {
@@ -537,7 +570,7 @@ public struct TodayView: View {
             for: event.categoryID,
             in: store.categoriesByID,
             colorScheme: colorScheme,
-            isPast: isPast
+            isPast: false
         )
         let ink = HarborTheme.contrastingInk(on: fill)
         let durationMinutes = max(15, Int((occ.endAt.timeIntervalSince(occ.startAt) / 60.0).rounded()))
@@ -572,7 +605,7 @@ public struct TodayView: View {
                 HStack(spacing: 6) {
                     Text(event.title)
                         .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(ink.opacity(isPast ? 0.78 : 1.0))
+                        .foregroundStyle(isPast && colorScheme == .dark ? Color.white.opacity(0.68) : ink.opacity(isPast ? 0.75 : 1.0))
                         .lineLimit(1)
 
                     Spacer(minLength: 4)
@@ -588,14 +621,14 @@ public struct TodayView: View {
                     } else {
                         Text(compactDurationLabel(minutes: durationMinutes))
                             .font(.system(size: 10.5, weight: .medium).monospacedDigit())
-                            .foregroundStyle(ink.opacity(isPast ? 0.58 : 0.72))
+                            .foregroundStyle(isPast && colorScheme == .dark ? Color.white.opacity(0.50) : ink.opacity(isPast ? 0.58 : 0.72))
                     }
                 }
 
                 if let subtitle, blockHeight >= 44 {
                     Text(subtitle)
                         .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(ink.opacity(isPast ? 0.6 : 0.78))
+                        .foregroundStyle(isPast && colorScheme == .dark ? Color.white.opacity(0.52) : ink.opacity(isPast ? 0.60 : 0.78))
                         .lineLimit(1)
                 }
 
@@ -604,7 +637,7 @@ public struct TodayView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .frame(maxWidth: .infinity, minHeight: blockHeight, maxHeight: blockHeight, alignment: .topLeading)
-            .background(fill, in: RoundedRectangle(cornerRadius: 6))
+            .background(fill.opacity(isPast ? (colorScheme == .dark ? 0.34 : 0.42) : 1.0), in: RoundedRectangle(cornerRadius: 6))
             .overlay(
                 RoundedRectangle(cornerRadius: 6)
                     .strokeBorder(
@@ -620,6 +653,7 @@ public struct TodayView: View {
                 }
             }
         }
+        .opacity(isPast ? 0.78 : 1.0)
     }
 
     private func compactShortTime(_ date: Date) -> String {

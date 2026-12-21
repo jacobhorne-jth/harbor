@@ -463,6 +463,7 @@ public final class HarborRepository {
                 scheduled_weekdays_json = excluded.scheduled_weekdays_json,
                 sort_order = excluded.sort_order,
                 is_archived = excluded.is_archived,
+                created_at = excluded.created_at,
                 updated_at = excluded.updated_at;
         """, bindings: [
             .uuid(habit.id),
@@ -691,6 +692,64 @@ public final class HarborRepository {
             "DELETE FROM sync_tombstones WHERE entity_type = ? AND record_id = ?;",
             bindings: [.text(entityType), .uuid(recordID)]
         )
+    }
+
+    // MARK: - Birthdays
+
+    public func fetchBirthdays() throws -> [Birthday] {
+        let rows: [Birthday?] = try database.query("""
+            SELECT id, name, month, day, birth_year, notes, created_at, updated_at
+            FROM birthdays
+            ORDER BY month ASC, day ASC, name COLLATE NOCASE ASC;
+        """) { row -> Birthday? in
+            guard let id = row.uuid(0),
+                  let name = row.string(1),
+                  let month = row.int(2),
+                  let day = row.int(3) else {
+                return nil
+            }
+            return Birthday(
+                id: id,
+                name: name,
+                month: month,
+                day: day,
+                birthYear: row.int(4),
+                notes: row.string(5) ?? "",
+                createdAt: row.date(6) ?? Date(),
+                updatedAt: row.date(7) ?? Date()
+            )
+        }
+        return rows.compactMap { $0 }
+    }
+
+    public func saveBirthday(_ birthday: Birthday) throws {
+        try database.run("""
+            INSERT INTO birthdays (id, name, month, day, birth_year, notes, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                month = excluded.month,
+                day = excluded.day,
+                birth_year = excluded.birth_year,
+                notes = excluded.notes,
+                updated_at = excluded.updated_at;
+        """, bindings: [
+            .uuid(birthday.id),
+            .text(birthday.name),
+            .integer(Int64(birthday.month)),
+            .integer(Int64(birthday.day)),
+            birthday.birthYear.map { .integer(Int64($0)) } ?? .null,
+            .text(birthday.notes),
+            .date(birthday.createdAt),
+            .date(birthday.updatedAt)
+        ])
+    }
+
+    public func deleteBirthday(id: UUID) throws {
+        try database.transaction {
+            try database.run("DELETE FROM birthdays WHERE id = ?;", bindings: [.uuid(id)])
+            try recordTombstone(entityType: "birthday", recordID: id)
+        }
     }
 
     // MARK: - Settings

@@ -11,6 +11,9 @@ public struct EventQuickCard: View {
     public let onClose: () -> Void
 
     @State private var showingNewLabel = false
+    @State private var cardOffset: CGSize = .zero
+    @State private var cardDragStartOffset: CGSize = .zero
+    @State private var isDraggingCard = false
 
     public init(
         store: HarborStore,
@@ -95,6 +98,9 @@ public struct EventQuickCard: View {
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
             .background(barBg)
+            .contentShape(Rectangle())
+            .harborMoveCursor()
+            .gesture(popupDragGesture)
 
             Rectangle()
                 .fill(HarborTheme.borderSubtle(colorScheme))
@@ -327,6 +333,28 @@ public struct EventQuickCard: View {
                 .strokeBorder(HarborTheme.borderStrong(colorScheme), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.55 : 0.18), radius: 20, y: 10)
+        .contentShape(Rectangle())
+        .modifier(OptionalMoveCursorModifier(active: isDraggingCard))
+        .gesture(popupDragGesture)
+        .offset(cardOffset)
+    }
+
+    private var popupDragGesture: some Gesture {
+        DragGesture(minimumDistance: 3)
+            .onChanged { value in
+                if !isDraggingCard {
+                    isDraggingCard = true
+                    cardDragStartOffset = cardOffset
+                }
+                cardOffset = CGSize(
+                    width: cardDragStartOffset.width + value.translation.width,
+                    height: cardDragStartOffset.height + value.translation.height
+                )
+            }
+            .onEnded { _ in
+                isDraggingCard = false
+                cardDragStartOffset = cardOffset
+            }
     }
 
     private func rowIcon(_ name: String) -> some View {

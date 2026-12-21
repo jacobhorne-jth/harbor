@@ -18,6 +18,7 @@ public struct SettingsView: View {
 
     @State private var syncStatusText = "Not configured"
     @State private var exportMessage: String? = nil
+    @State private var showingBirthdaysSheet = false
 
     public init(store: HarborStore) {
         self.store = store
@@ -52,6 +53,9 @@ public struct SettingsView: View {
             LabelEditorSheet(label: label) { updated in
                 store.updateLabel(updated)
             }
+        }
+        .sheet(isPresented: $showingBirthdaysSheet) {
+            BirthdaysSheet(store: store)
         }
         .confirmationDialog(
             "Delete category \"\(categoryPendingDelete?.name ?? "")\"?",
@@ -340,6 +344,39 @@ public struct SettingsView: View {
                     set: { val in store.updateSettings { $0.showDeadlinesOnCalendar = val } }
                 ))
                 .font(.system(size: 14.5))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+
+                Toggle("Show holidays on calendar", isOn: Binding(
+                    get: { store.settings.showHolidaysOnCalendar },
+                    set: { val in store.updateSettings { $0.showHolidaysOnCalendar = val } }
+                ))
+                .font(.system(size: 14.5))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 12)
+
+                Rectangle()
+                    .fill(HarborTheme.borderSubtle(colorScheme))
+                    .frame(height: 1)
+
+                HStack {
+                    Toggle("Show birthdays on calendar", isOn: Binding(
+                        get: { store.settings.showBirthdaysOnCalendar },
+                        set: { val in store.updateSettings { $0.showBirthdaysOnCalendar = val } }
+                    ))
+                    .font(.system(size: 14.5))
+
+                    Spacer()
+
+                    Button(store.birthdays.isEmpty ? "Add birthdays" : "Manage (\(store.birthdays.count))") {
+                        showingBirthdaysSheet = true
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                }
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
             }

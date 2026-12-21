@@ -51,6 +51,9 @@ public struct QuickEventPopover: View {
     @State private var editingTime = false
     @State private var editingLocation = false
     @State private var editingNotes = false
+    @State private var cardOffset: CGSize = .zero
+    @State private var cardDragStartOffset: CGSize = .zero
+    @State private var isDraggingCard = false
     @FocusState private var titleFocused: Bool
 
     private let reminderOptions: [(String, Int?)] = [
@@ -95,10 +98,30 @@ public struct QuickEventPopover: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
             .background(headerBarBg)
+            .contentShape(Rectangle())
+            .harborMoveCursor()
+            .gesture(
+                DragGesture(minimumDistance: 3)
+                    .onChanged { value in
+                        if !isDraggingCard {
+                            isDraggingCard = true
+                            cardDragStartOffset = cardOffset
+                        }
+                        cardOffset = CGSize(
+                            width: cardDragStartOffset.width + value.translation.width,
+                            height: cardDragStartOffset.height + value.translation.height
+                        )
+                    }
+                    .onEnded { _ in
+                        isDraggingCard = false
+                        cardDragStartOffset = cardOffset
+                    }
+            )
 
             VStack(alignment: .leading, spacing: 14) {
                 // Underline title field
@@ -133,6 +156,7 @@ public struct QuickEventPopover: View {
                                 )
                         }
                         .buttonStyle(.plain)
+                        .harborCursor(.pointingHand)
                     }
                 }
                 .padding(.leading, 32)
@@ -163,6 +187,7 @@ public struct QuickEventPopover: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .harborCursor(.pointingHand)
 
                     if editingTime {
                         VStack(alignment: .leading, spacing: 8) {
@@ -209,6 +234,7 @@ public struct QuickEventPopover: View {
                             .buttonStyle(.plain)
                             .font(.system(size: 13.5))
                             .foregroundStyle(.secondary)
+                            .harborCursor(.pointingHand)
                             Spacer()
                         }
                     }
@@ -232,6 +258,7 @@ public struct QuickEventPopover: View {
                         .buttonStyle(.plain)
                         .font(.system(size: 13.5))
                         .foregroundStyle(.secondary)
+                        .harborCursor(.pointingHand)
                         Spacer()
                     }
                 }
@@ -277,6 +304,7 @@ public struct QuickEventPopover: View {
                         .foregroundStyle(gcalAccent)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 8)
+                        .harborCursor(.pointingHand)
 
                     Button("Save", action: onSave)
                         .buttonStyle(.plain)
@@ -285,6 +313,7 @@ public struct QuickEventPopover: View {
                         .padding(.horizontal, 20)
                         .padding(.vertical, 8)
                         .background(colorScheme == .dark ? Color(red: 0.66, green: 0.78, blue: 0.98) : gcalAccent, in: Capsule())
+                        .harborCursor(.pointingHand)
                 }
                 .padding(.top, 4)
             }
@@ -297,6 +326,7 @@ public struct QuickEventPopover: View {
                 .strokeBorder(HarborTheme.borderStrong(colorScheme), lineWidth: 1)
         )
         .shadow(color: Color.black.opacity(colorScheme == .dark ? 0.55 : 0.18), radius: 18, y: 8)
+        .offset(cardOffset)
         .onAppear {
             titleFocused = true
         }

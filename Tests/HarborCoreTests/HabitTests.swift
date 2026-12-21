@@ -123,4 +123,48 @@ struct HabitTests {
         store.logHabitDay(habitID: avoid.id, date: day(-1, from: now, calendar: cal), value: 1, isSkipped: false, isFailed: false, calendar: cal)
         #expect(HabitAnalytics.currentStreak(for: avoid, entries: store.habitEntries(for: avoid.id), now: now, calendar: cal) == 1)
     }
+
+    @Test @MainActor func updatingStartDatePersistsAndCyclesPreStartAvoidanceCleanFirst() throws {
+        let cal = makeCalendar()
+        let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 10))!
+        let repo = try HarborRepository.openInMemory()
+        let store = HarborStore(repository: repo)
+        var habit = store.createHabit(name: "No soda", kind: .avoidance, createdAt: now)!
+
+        // Clicking a blank day BEFORE createdAt cycles to Clean/Completed first, not Slipped.
+        store.cycleHabitDay(habitID: habit.id, date: day(-1, from: now, calendar: cal), now: now, calendar: cal)
+        let entryMap = HabitAnalytics.entryMap(for: habit.id, in: store.habitEntries(for: habit.id))
+        #expect(HabitAnalytics.status(for: habit, on: day(-1, from: now, calendar: cal), entriesByDay: entryMap, now: now, calendar: cal) == .completed)
+
+        // Move start date back 3 days and confirm persistence across fetchHabits.
+        let earlierStart = day(-3, from: now, calendar: cal)
+        habit.createdAt = earlierStart
+        store.updateHabit(habit)
+
+        let reloaded = try repo.fetchHabits().first { $0.id == habit.id }!
+        #expect(cal.isDate(reloaded.createdAt, inSameDayAs: earlierStart))
+        #expect(HabitAnalytics.currentStreak(for: reloaded, entries: store.habitEntries(for: habit.id), now: now, calendar: cal) == 3)
+    }
+
+    @Test func avoidanceHabitAutoCompletesExactlyAtMidnightUnlessFailed() {
+        let cal = makeCalendar()
+        let beforeMidnight = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 23, minute: 59, second: 59))!
+        let atMidnight = cal.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 0, minute: 0, second: 0))!
+        let dec20 = cal.startOfDay(for: beforeMidnight)
+        let habit = Habit(name: "No sugar", kind: .avoidance, createdAt: dec20)
+
+        // Still pending right before midnight
+        #expect(HabitAnalytics.status(for: habit, on: dec20, entriesByDay: [:], now: beforeMidnight, calendar: cal) == .pending)
+        #expect(HabitAnalytics.currentStreak(for: habit, entries: [], now: beforeMidnight, calendar: cal) == 0)
+
+        // Automatically flips to completed (green) and increments streak at 00:00:00 with zero manual entry
+        #expect(HabitAnalytics.status(for: habit, on: dec20, entriesByDay: [:], now: atMidnight, calendar: cal) == .completed)
+        #expect(HabitAnalytics.currentStreak(for: habit, entries: [], now: atMidnight, calendar: cal) == 1)
+
+        // If marked failed before midnight, stays missed at midnight and streak stays 0
+        let failKey = HabitAnalytics.dayKey(for: dec20, calendar: cal)
+        let failed = [failKey: HabitEntry(habitID: habit.id, dayKey: failKey, isFailed: true)]
+        #expect(HabitAnalytics.status(for: habit, on: dec20, entriesByDay: failed, now: atMidnight, calendar: cal) == .missed)
+        #expect(HabitAnalytics.currentStreak(for: habit, entries: Array(failed.values), now: atMidnight, calendar: cal) == 0)
+    }
 }

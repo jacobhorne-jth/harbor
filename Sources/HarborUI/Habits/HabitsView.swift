@@ -449,28 +449,69 @@ private struct HabitDayEditorSheet: View {
             }
 
             HStack(spacing: 8) {
-                Button("Done") {
-                    isSkipped = false
-                    isFailed = false
-                    if habit.kind.usesIncrementalValue {
-                        valueText = HabitDaySquare.formatNumber(habit.targetValue)
-                    } else if habit.kind != .avoidance {
-                        valueText = "1"
-                    }
-                }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
-
-                Button("Rest / Skip") {
-                    isSkipped = true
-                    isFailed = false
-                    valueText = ""
-                }
-                .buttonStyle(HarborSecondaryButtonStyle(compact: true))
-
                 if habit.kind == .avoidance {
-                    Button("Slipped") {
+                    let isClean = !isSkipped && !isFailed
+                    Button {
+                        isSkipped = false
+                        isFailed = false
+                        valueText = "1"
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(HabitStatusStyle.completedGreen)
+                                .frame(width: 8, height: 8)
+                            Text("Clean")
+                        }
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                            .strokeBorder(isClean ? HabitStatusStyle.completedGreen : Color.clear, lineWidth: 1.5)
+                    )
+
+                    Button {
                         isSkipped = false
                         isFailed = true
+                        valueText = ""
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(HabitStatusStyle.missedRed)
+                                .frame(width: 8, height: 8)
+                            Text("Slipped")
+                        }
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                            .strokeBorder(isFailed ? HabitStatusStyle.missedRed : Color.clear, lineWidth: 1.5)
+                    )
+
+                    Button("Rest / Skip") {
+                        isSkipped = true
+                        isFailed = false
+                        valueText = ""
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: HarborTheme.controlRadius)
+                            .strokeBorder(isSkipped ? Color.secondary : Color.clear, lineWidth: 1.5)
+                    )
+                } else {
+                    Button("Done") {
+                        isSkipped = false
+                        isFailed = false
+                        if habit.kind.usesIncrementalValue {
+                            valueText = HabitDaySquare.formatNumber(habit.targetValue)
+                        } else {
+                            valueText = "1"
+                        }
+                    }
+                    .buttonStyle(HarborSecondaryButtonStyle(compact: true))
+
+                    Button("Rest / Skip") {
+                        isSkipped = true
+                        isFailed = false
                         valueText = ""
                     }
                     .buttonStyle(HarborSecondaryButtonStyle(compact: true))

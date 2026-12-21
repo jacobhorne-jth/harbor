@@ -10,6 +10,7 @@ public struct CalendarMiniSidebar: View {
     @State private var displayedMonth: Date
     @State private var colorPopoverCategoryID: UUID? = nil
     @State private var showingNewCategory: Bool = false
+    @State private var showingBirthdaysSheet: Bool = false
 
     public init(
         store: HarborStore,
@@ -264,6 +265,78 @@ public struct CalendarMiniSidebar: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .harborCursor(.pointingHand)
+
+            // Holidays overlay toggle
+            overlayToggleRow(
+                title: "Holidays",
+                isOn: store.settings.showHolidaysOnCalendar,
+                color: Color(red: 0.063, green: 0.725, blue: 0.506)
+            ) {
+                store.updateSettings { $0.showHolidaysOnCalendar.toggle() }
+            }
+
+            // Birthdays overlay toggle + quick "+" button to dump birthdays
+            HStack(spacing: 4) {
+                overlayToggleRow(
+                    title: "Birthdays",
+                    isOn: store.settings.showBirthdaysOnCalendar,
+                    color: Color(red: 0.925, green: 0.282, blue: 0.600)
+                ) {
+                    store.updateSettings { $0.showBirthdaysOnCalendar.toggle() }
+                }
+
+                Button {
+                    showingBirthdaysSheet = true
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
+                .help("Manage birthdays")
+            }
         }
+        .sheet(isPresented: $showingBirthdaysSheet) {
+            BirthdaysSheet(store: store)
+        }
+    }
+
+    private func overlayToggleRow(
+        title: String,
+        isOn: Bool,
+        color: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 3.5)
+                        .fill(isOn ? color : Color.clear)
+                        .frame(width: 15, height: 15)
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 3.5)
+                                .strokeBorder(color, lineWidth: 1.6)
+                        )
+                    if isOn {
+                        Image(systemName: "checkmark")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                }
+                Text(title)
+                    .font(.system(size: 13.5, weight: .medium))
+                    .foregroundStyle(isOn ? .primary : .secondary)
+                Spacer()
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .harborCursor(.pointingHand)
     }
 }

@@ -26,6 +26,10 @@ private func seedDemoStore(now: Date) throws -> HarborStore {
     let deepFocus = store.createLabel(name: "Deep Focus", colorHex: "#6366F1")!
     let quick = store.createLabel(name: "Quick", colorHex: "#14B8A6")!
 
+    // Birthdays (demo in-memory only)
+    _ = store.createBirthday(name: "Maya", month: 12, day: 24, birthYear: 1998)
+    _ = store.createBirthday(name: "Alex", month: 12, day: 21)
+
     // Tasks
     let t1 = store.createTask(
         title: "Finalize quarterly roadmap",
@@ -547,6 +551,12 @@ private func mainAsync() throws {
             let datePopURL = outputDir.appendingPathComponent("task-date-popover-\(schemeLabel).png")
             try renderPNG(view: datePop, size: CGSize(width: 320, height: 420), appearance: nsAppearance, outputURL: datePopURL)
             print("Wrote \(datePopURL.path)")
+
+            let bdays = BirthdaysSheet(store: store)
+                .environment(\.colorScheme, swiftScheme)
+            let bdaysURL = outputDir.appendingPathComponent("birthdays-sheet-\(schemeLabel).png")
+            try renderPNG(view: bdays, size: CGSize(width: 520, height: 420), appearance: nsAppearance, outputURL: bdaysURL)
+            print("Wrote \(bdaysURL.path)")
         }
     }
 }

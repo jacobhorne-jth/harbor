@@ -76,6 +76,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
     public var weekStartsOn: Int
     public var showTasksOnCalendar: Bool
     public var showDeadlinesOnCalendar: Bool
+    public var showHolidaysOnCalendar: Bool
+    public var showBirthdaysOnCalendar: Bool
     public var defaultTaskList: TaskListType
     public var defaultCalendarMode: CalendarViewMode
     public var calendarScrollHour: Int
@@ -87,6 +89,8 @@ public struct AppSettings: Codable, Sendable, Equatable {
         weekStartsOn: Int = 1,
         showTasksOnCalendar: Bool = true,
         showDeadlinesOnCalendar: Bool = true,
+        showHolidaysOnCalendar: Bool = true,
+        showBirthdaysOnCalendar: Bool = true,
         defaultTaskList: TaskListType = .haveToDo,
         defaultCalendarMode: CalendarViewMode = .week,
         calendarScrollHour: Int = 7,
@@ -97,11 +101,29 @@ public struct AppSettings: Codable, Sendable, Equatable {
         self.weekStartsOn = weekStartsOn == 2 ? 2 : 1
         self.showTasksOnCalendar = showTasksOnCalendar
         self.showDeadlinesOnCalendar = showDeadlinesOnCalendar
+        self.showHolidaysOnCalendar = showHolidaysOnCalendar
+        self.showBirthdaysOnCalendar = showBirthdaysOnCalendar
         self.defaultTaskList = defaultTaskList
         self.defaultCalendarMode = defaultCalendarMode
         self.calendarScrollHour = max(0, min(20, calendarScrollHour))
         self.sidebarCollapsed = sidebarCollapsed
         self.hiddenCategoryIDs = hiddenCategoryIDs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.appearanceMode = try c.decodeIfPresent(AppearanceMode.self, forKey: .appearanceMode) ?? .system
+        let ws = try c.decodeIfPresent(Int.self, forKey: .weekStartsOn) ?? 1
+        self.weekStartsOn = ws == 2 ? 2 : 1
+        self.showTasksOnCalendar = try c.decodeIfPresent(Bool.self, forKey: .showTasksOnCalendar) ?? true
+        self.showDeadlinesOnCalendar = try c.decodeIfPresent(Bool.self, forKey: .showDeadlinesOnCalendar) ?? true
+        self.showHolidaysOnCalendar = try c.decodeIfPresent(Bool.self, forKey: .showHolidaysOnCalendar) ?? true
+        self.showBirthdaysOnCalendar = try c.decodeIfPresent(Bool.self, forKey: .showBirthdaysOnCalendar) ?? true
+        self.defaultTaskList = try c.decodeIfPresent(TaskListType.self, forKey: .defaultTaskList) ?? .haveToDo
+        self.defaultCalendarMode = try c.decodeIfPresent(CalendarViewMode.self, forKey: .defaultCalendarMode) ?? .week
+        self.calendarScrollHour = max(0, min(20, try c.decodeIfPresent(Int.self, forKey: .calendarScrollHour) ?? 7))
+        self.sidebarCollapsed = try c.decodeIfPresent(Bool.self, forKey: .sidebarCollapsed) ?? false
+        self.hiddenCategoryIDs = try c.decodeIfPresent([UUID].self, forKey: .hiddenCategoryIDs) ?? []
     }
 
     public static let `default` = AppSettings()

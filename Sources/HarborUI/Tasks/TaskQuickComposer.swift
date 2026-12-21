@@ -65,9 +65,7 @@ public struct TaskQuickComposer: View {
             withAnimation(.easeOut(duration: 0.14)) {
                 isExpanded = true
             }
-            DispatchQueue.main.async {
-                inputFocused = true
-            }
+            focusInput()
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: "plus")
@@ -103,39 +101,23 @@ public struct TaskQuickComposer: View {
                 .font(.system(size: 15, weight: .medium))
                 .focused($inputFocused)
                 .onSubmit(handleSubmit)
+                .onKeyPress(.tab) {
+                    guard let query = CategoryMention.activeQuery(in: title),
+                          let first = CategoryMention.matches(for: query, in: store.activeCategories).first else {
+                        return .ignored
+                    }
+                    applyMentionCategory(first)
+                    return .handled
+                }
                 .padding(.horizontal, 14)
                 .padding(.top, 12)
 
             // Inline @category autocomplete strip (Todoist-style)
-            if let query = activeMentionQuery {
-                let matches = matchingCategories(for: query)
+            if let query = CategoryMention.activeQuery(in: title) {
+                let matches = CategoryMention.matches(for: query, in: store.activeCategories)
                 if !matches.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(matches) { cat in
-                                Button {
-                                    applyMentionCategory(cat)
-                                } label: {
-                                    HStack(spacing: 6) {
-                                        Circle()
-                                            .fill(Color(harborHex: cat.colorHex))
-                                            .frame(width: 8, height: 8)
-                                        Text(cat.name)
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(.primary)
-                                    }
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 5)
-                                    .background(Color(harborHex: cat.colorHex).opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
-                                    .overlay(
-                                        RoundedRectangle(cornerRadius: 6)
-                                            .strokeBorder(Color(harborHex: cat.colorHex).opacity(0.55), lineWidth: 1)
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                                .harborCursor(.pointingHand)
-                            }
-                        }
+                    CategoryMentionStrip(categories: matches) { cat in
+                        applyMentionCategory(cat)
                     }
                     .padding(.horizontal, 12)
                 }
@@ -283,6 +265,9 @@ public struct TaskQuickComposer: View {
             RoundedRectangle(cornerRadius: HarborTheme.panelRadius)
                 .strokeBorder(HarborTheme.borderStrong(colorScheme), lineWidth: 1)
         )
+        .onAppear {
+            focusInput()
+        }
         .onChange(of: defaultCategoryID) { _, newValue in
             if title.isEmpty { categoryID = newValue }
         }
@@ -355,38 +340,27 @@ public struct TaskQuickComposer: View {
         HarborTheme.taskDateColor(for: date, reference: referenceDate)
     }
 
-    private var activeMentionQuery: String? {
-        guard let atIndex = title.lastIndex(of: "@") else { return nil }
-        if atIndex > title.startIndex {
-            let prev = title[title.index(before: atIndex)]
-            if !prev.isWhitespace { return nil }
-        }
-        let after = title[title.index(after: atIndex)...]
-        if after.contains(" ") { return nil }
-        return String(after)
-    }
-
-    private func matchingCategories(for query: String) -> [HarborCategory] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty { return store.activeCategories }
-        return store.activeCategories.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
-    }
-
     private func applyMentionCategory(_ category: HarborCategory) {
         categoryID = category.id
-        if let atIndex = title.lastIndex(of: "@") {
-            let prefix = title[..<atIndex].trimmingCharacters(in: .whitespaces)
-            title = prefix.isEmpty ? "" : "\(prefix) "
-        }
+        title = CategoryMention.strippingActiveMention(from: title)
         inputFocused = true
     }
 
     private func handleSubmit() {
-        if let query = activeMentionQuery, !query.isEmpty, let first = matchingCategories(for: query).first {
+        if let query = CategoryMention.activeQuery(in: title),
+           !query.isEmpty,
+           let first = CategoryMention.matches(for: query, in: store.activeCategories).first {
             applyMentionCategory(first)
             return
         }
         submit()
+    }
+
+    private func focusInput() {
+        inputFocused = true
+        DispatchQueue.main.async {
+            inputFocused = true
+        }
     }
 
     private func resetDefaults() {
@@ -419,5 +393,66 @@ public struct TaskQuickComposer: View {
         resetDefaults()
         inputFocused = true
         onAdded?()
+    }
+}
+
+/// Shared `@category` mention parsing and autocomplete chip strip for task title fields.
+enum CategoryMention {
+    static func activeQuery(in text: String) -> String? {
+        guard let atIndex = text.lastIndex(of: "@") else { return nil }
+        if atIndex > text.startIndex {
+            let prev = text[text.index(before: atIndex)]
+            if !prev.isWhitespace { return nil }
+        }
+        let after = text[text.index(after: atIndex)...]
+        if after.contains(" ") { return nil }
+        return String(after)
+    }
+
+    static func matches(for query: String, in categories: [HarborCategory]) -> [HarborCategory] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty { return categories }
+        return categories.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+
+    static func strippingActiveMention(from text: String) -> String {
+        guard let atIndex = text.lastIndex(of: "@") else { return text }
+        let prefix = text[..<atIndex].trimmingCharacters(in: .whitespaces)
+        return prefix.isEmpty ? "" : "\(prefix) "
+    }
+}
+
+struct CategoryMentionStrip: View {
+    let categories: [HarborCategory]
+    let onSelect: (HarborCategory) -> Void
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(categories) { cat in
+                    Button {
+                        onSelect(cat)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle()
+                                .fill(Color(harborHex: cat.colorHex))
+                                .frame(width: 8, height: 8)
+                            Text(cat.name)
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.primary)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
+                        .background(Color(harborHex: cat.colorHex).opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 6)
+                                .strokeBorder(Color(harborHex: cat.colorHex).opacity(0.55), lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .harborCursor(.pointingHand)
+                }
+            }
+        }
     }
 }

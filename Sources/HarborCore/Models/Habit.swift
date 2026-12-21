@@ -71,7 +71,7 @@ public struct Habit: Identifiable, Codable, Sendable, Equatable {
     public var scheduledWeekdays: [Int]
     public var sortOrder: Int
     public var isArchived: Bool
-    public let createdAt: Date
+    public var createdAt: Date
     public var updatedAt: Date
 
     public init(

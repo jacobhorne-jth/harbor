@@ -6,24 +6,30 @@ public struct MonthGridView: View {
     @Bindable public var store: HarborStore
     public let anchorDate: Date
     public let occurrences: [CalendarEventOccurrence]
+    public var specialDays: [CalendarSpecialDay] = []
     public var nowReference: Date = Date()
     public let onSelectDay: (Date) -> Void
     public let onSelectEvent: (CalendarEvent) -> Void
+    public var onSelectBirthday: (() -> Void)? = nil
 
     public init(
         store: HarborStore,
         anchorDate: Date,
         occurrences: [CalendarEventOccurrence],
+        specialDays: [CalendarSpecialDay] = [],
         nowReference: Date = Date(),
         onSelectDay: @escaping (Date) -> Void,
-        onSelectEvent: @escaping (CalendarEvent) -> Void
+        onSelectEvent: @escaping (CalendarEvent) -> Void,
+        onSelectBirthday: (() -> Void)? = nil
     ) {
         self.store = store
         self.anchorDate = anchorDate
         self.occurrences = occurrences
+        self.specialDays = specialDays
         self.nowReference = nowReference
         self.onSelectDay = onSelectDay
         self.onSelectEvent = onSelectEvent
+        self.onSelectBirthday = onSelectBirthday
     }
 
     public var body: some View {
@@ -66,6 +72,7 @@ public struct MonthGridView: View {
                         let inMonth = cal.component(.month, from: day) == anchorMonth
                         let isToday = cal.isDate(day, inSameDayAs: nowReference)
                         let dayEvents = occurrencesFor(day: day, calendar: cal)
+                        let daySpecials = specialDays.filter { cal.isDate($0.date, inSameDayAs: day) }
 
                         VStack(alignment: .leading, spacing: 3) {
                             HStack {
@@ -77,7 +84,37 @@ public struct MonthGridView: View {
                                 Spacer()
                             }
 
-                            ForEach(dayEvents.prefix(3)) { occ in
+                            ForEach(daySpecials.prefix(2)) { special in
+                                let isBday = special.kind == .birthday
+                                let sColor = isBday
+                                    ? Color(red: 0.925, green: 0.282, blue: 0.600)
+                                    : Color(red: 0.063, green: 0.725, blue: 0.506)
+                                let pill = HStack(spacing: 3) {
+                                    if isBday {
+                                        Image(systemName: "birthday.cake.fill")
+                                            .font(.system(size: 8.5))
+                                    }
+                                    Text(special.title)
+                                        .font(.system(size: 10, weight: .semibold))
+                                        .lineLimit(1)
+                                }
+                                .foregroundStyle(colorScheme == .dark ? Color.white : sColor)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(sColor.opacity(colorScheme == .dark ? 0.28 : 0.13), in: RoundedRectangle(cornerRadius: 4))
+
+                                if isBday, let onSelectBirthday {
+                                    Button(action: onSelectBirthday) { pill }
+                                        .buttonStyle(.plain)
+                                        .harborCursor(.pointingHand)
+                                } else {
+                                    pill
+                                }
+                            }
+
+                            let eventCap = max(1, 3 - min(2, daySpecials.count))
+                            ForEach(dayEvents.prefix(eventCap)) { occ in
                                 let fill = HarborTheme.eventFillColor(
                                     for: occ.event.categoryID,
                                     in: store.categoriesByID,
@@ -101,8 +138,8 @@ public struct MonthGridView: View {
                                 .harborCursor(.pointingHand)
                             }
 
-                            if dayEvents.count > 3 {
-                                Text("+\(dayEvents.count - 3) more")
+                            if dayEvents.count > eventCap {
+                                Text("+\(dayEvents.count - eventCap) more")
                                     .font(.system(size: 10, weight: .medium))
                                     .foregroundStyle(.secondary)
                                     .padding(.leading, 4)

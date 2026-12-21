@@ -28,6 +28,7 @@ public final class HarborStore {
     public private(set) var habitEntries: [HabitEntry] = []
     public private(set) var shoppingItems: [ShoppingItem] = []
     public private(set) var wishListItems: [WishListItem] = []
+    public private(set) var birthdays: [Birthday] = []
     public var settings: AppSettings = .default
 
     public var lastError: String?
@@ -57,6 +58,7 @@ public final class HarborStore {
             habitEntries = try repository.fetchHabitEntries()
             shoppingItems = try repository.fetchShoppingItems()
             wishListItems = try repository.fetchWishListItems()
+            birthdays = try repository.fetchBirthdays()
             settings = try repository.fetchSettings()
             lastError = nil
         } catch {
@@ -765,10 +767,17 @@ public final class HarborStore {
             }
 
         case .avoidance:
+            let dayStart = calendar.startOfDay(for: date)
+            let todayStart = calendar.startOfDay(for: now)
+            let createdStart = calendar.startOfDay(for: habit.createdAt)
             if existing?.isSkipped == true {
                 clearHabitDay(habitID: habitID, date: date, calendar: calendar)
             } else if existing?.isFailed == true {
                 logHabitDay(habitID: habitID, date: date, value: 0, isSkipped: true, isFailed: false, calendar: calendar)
+            } else if existing == nil && dayStart < todayStart && dayStart < createdStart {
+                // Retroactively clicking a blank pre-start day marks it clean/avoided first,
+                // then cycles to Slipped (X), Rest (-), and Clear.
+                logHabitDay(habitID: habitID, date: date, value: 1, isSkipped: false, isFailed: false, calendar: calendar)
             } else {
                 logHabitDay(habitID: habitID, date: date, value: 0, isSkipped: false, isFailed: true, calendar: calendar)
             }
@@ -930,6 +939,51 @@ public final class HarborStore {
         }
     }
 
+    // MARK: - Birthdays
+
+    @discardableResult
+    public func createBirthday(
+        name: String,
+        month: Int,
+        day: Int,
+        birthYear: Int? = nil,
+        notes: String = ""
+    ) -> Birthday? {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        let now = Date()
+        let birthday = Birthday(
+            name: trimmed,
+            month: month,
+            day: day,
+            birthYear: birthYear,
+            notes: notes.trimmingCharacters(in: .whitespacesAndNewlines),
+            createdAt: now,
+            updatedAt: now
+        )
+        persist {
+            try repository.saveBirthday(birthday)
+            birthdays = try repository.fetchBirthdays()
+        }
+        return birthday
+    }
+
+    public func updateBirthday(_ birthday: Birthday) {
+        var copy = birthday
+        copy.updatedAt = Date()
+        persist {
+            try repository.saveBirthday(copy)
+            birthdays = try repository.fetchBirthdays()
+        }
+    }
+
+    public func deleteBirthday(id: UUID) {
+        persist {
+            try repository.deleteBirthday(id: id)
+            birthdays = try repository.fetchBirthdays()
+        }
+    }
+
     // MARK: - Export
 
     public func exportJSONData() throws -> Data {
@@ -946,6 +1000,7 @@ public final class HarborStore {
             habitEntries: habitEntries,
             shoppingItems: shoppingItems,
             wishListItems: wishListItems,
+            birthdays: birthdays,
             settings: settings
         )
         return try ExportService.encodeJSON(bundle)

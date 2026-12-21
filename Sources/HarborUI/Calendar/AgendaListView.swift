@@ -6,21 +6,27 @@ public struct AgendaListView: View {
     @Bindable public var store: HarborStore
     public let startDate: Date
     public let occurrences: [CalendarEventOccurrence]
+    public var specialDays: [CalendarSpecialDay] = []
     public var nowReference: Date = Date()
     public let onSelectEvent: (CalendarEvent) -> Void
+    public var onSelectBirthday: (() -> Void)? = nil
 
     public init(
         store: HarborStore,
         startDate: Date,
         occurrences: [CalendarEventOccurrence],
+        specialDays: [CalendarSpecialDay] = [],
         nowReference: Date = Date(),
-        onSelectEvent: @escaping (CalendarEvent) -> Void
+        onSelectEvent: @escaping (CalendarEvent) -> Void,
+        onSelectBirthday: (() -> Void)? = nil
     ) {
         self.store = store
         self.startDate = startDate
         self.occurrences = occurrences
+        self.specialDays = specialDays
         self.nowReference = nowReference
         self.onSelectEvent = onSelectEvent
+        self.onSelectBirthday = onSelectBirthday
     }
 
     public var body: some View {
@@ -28,7 +34,10 @@ public struct AgendaListView: View {
         let grouped = Dictionary(grouping: occurrences) { occ in
             cal.startOfDay(for: occ.startAt)
         }
-        let sortedDays = grouped.keys.sorted()
+        let specialsByDay = Dictionary(grouping: specialDays) { item in
+            cal.startOfDay(for: item.date)
+        }
+        let sortedDays = Array(Set(grouped.keys).union(specialsByDay.keys)).sorted()
 
         ScrollView {
             if sortedDays.isEmpty {
@@ -40,12 +49,49 @@ public struct AgendaListView: View {
             } else {
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(sortedDays, id: \.self) { day in
+                        let daySpecials = specialsByDay[day] ?? []
+                        let dayOccs = grouped[day] ?? []
                         HarborPanel(
                             title: HarborTheme.fullDayFormatter.string(from: day),
-                            count: (grouped[day] ?? []).count
+                            count: dayOccs.count + daySpecials.count
                         ) {
                             VStack(alignment: .leading, spacing: 0) {
-                                ForEach(Array((grouped[day] ?? []).enumerated()), id: \.element.id) { idx, occ in
+                                ForEach(Array(daySpecials.enumerated()), id: \.element.id) { idx, special in
+                                    let isBday = special.kind == .birthday
+                                    let sColor = isBday
+                                        ? Color(red: 0.925, green: 0.282, blue: 0.600)
+                                        : Color(red: 0.063, green: 0.725, blue: 0.506)
+                                    HStack(spacing: 12) {
+                                        Text(isBday ? "Birthday" : "Holiday")
+                                            .font(.system(size: 11.5, weight: .medium))
+                                            .foregroundStyle(sColor)
+                                            .frame(width: 128, alignment: .leading)
+                                        RoundedRectangle(cornerRadius: 1.5)
+                                            .fill(sColor)
+                                            .frame(width: 3, height: 18)
+                                        if isBday {
+                                            Image(systemName: "birthday.cake.fill")
+                                                .font(.system(size: 11.5))
+                                                .foregroundStyle(sColor)
+                                        }
+                                        Text(special.title)
+                                            .font(.system(size: 13, weight: .medium))
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 18)
+                                    .padding(.vertical, 9)
+                                    .contentShape(Rectangle())
+                                    .onTapGesture {
+                                        if isBday { onSelectBirthday?() }
+                                    }
+                                    if idx < daySpecials.count - 1 || !dayOccs.isEmpty {
+                                        Rectangle()
+                                            .fill(HarborTheme.borderSubtle(colorScheme))
+                                            .frame(height: 1)
+                                    }
+                                }
+
+                                ForEach(Array(dayOccs.enumerated()), id: \.element.id) { idx, occ in
                                     let event = occ.event
                                     let color = HarborTheme.eventCategoryColor(for: event.categoryID, in: store.categoriesByID)
                                     let isPast = !event.isAllDay && occ.endAt < nowReference

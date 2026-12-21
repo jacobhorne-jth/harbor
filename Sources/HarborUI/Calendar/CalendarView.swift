@@ -13,6 +13,7 @@ public struct CalendarView: View {
     @State private var inspectingEventID: UUID? = nil
     @State private var editingEvent: EventDraft? = nil
     @State private var editingTask: TaskItem? = nil
+    @State private var showingBirthdaysSheet: Bool = false
     private let nowReference: Date?
 
     public init(
@@ -45,6 +46,13 @@ public struct CalendarView: View {
                 || $0.event.location.localizedCaseInsensitiveContains(query)
                 || $0.event.notes.localizedCaseInsensitiveContains(query)
         }
+        let specialDays = USHolidays.specialDays(
+            birthdays: store.birthdays,
+            showHolidays: store.settings.showHolidaysOnCalendar,
+            showBirthdays: store.settings.showBirthdaysOnCalendar,
+            in: DateInterval(start: range.start, end: range.end),
+            calendar: cal
+        )
 
         VStack(spacing: 0) {
             toolbar
@@ -74,6 +82,7 @@ public struct CalendarView: View {
                             store: store,
                             days: [cal.startOfDay(for: anchorDate)],
                             occurrences: occurrences,
+                            specialDays: specialDays,
                             nowReference: now,
                             pendingCreation: $pendingCreation,
                             onCreateSlot: { start, end, idx in
@@ -88,6 +97,7 @@ public struct CalendarView: View {
                             onSelectTask: { task in
                                 editingTask = task
                             },
+                            onSelectBirthday: { showingBirthdaysSheet = true },
                             onSavePending: commitPendingCreation,
                             onMoreOptionsPending: expandPendingToFullEditor
                         )
@@ -98,6 +108,7 @@ public struct CalendarView: View {
                             store: store,
                             days: days,
                             occurrences: occurrences,
+                            specialDays: specialDays,
                             nowReference: now,
                             pendingCreation: $pendingCreation,
                             onCreateSlot: { start, end, idx in
@@ -112,6 +123,7 @@ public struct CalendarView: View {
                             onSelectTask: { task in
                                 editingTask = task
                             },
+                            onSelectBirthday: { showingBirthdaysSheet = true },
                             onSavePending: commitPendingCreation,
                             onMoreOptionsPending: expandPendingToFullEditor
                         )
@@ -121,6 +133,7 @@ public struct CalendarView: View {
                             store: store,
                             anchorDate: anchorDate,
                             occurrences: occurrences,
+                            specialDays: specialDays,
                             nowReference: now,
                             onSelectDay: { day in
                                 anchorDate = day
@@ -130,7 +143,8 @@ public struct CalendarView: View {
                                 withAnimation(.easeOut(duration: 0.14)) {
                                     inspectingEventID = event.id
                                 }
-                            }
+                            },
+                            onSelectBirthday: { showingBirthdaysSheet = true }
                         )
 
                     case .agenda:
@@ -138,12 +152,14 @@ public struct CalendarView: View {
                             store: store,
                             startDate: anchorDate,
                             occurrences: occurrences,
+                            specialDays: specialDays,
                             nowReference: now,
                             onSelectEvent: { event in
                                 withAnimation(.easeOut(duration: 0.14)) {
                                     inspectingEventID = event.id
                                 }
-                            }
+                            },
+                            onSelectBirthday: { showingBirthdaysSheet = true }
                         )
                     }
                 }
@@ -183,6 +199,9 @@ public struct CalendarView: View {
         }
         .sheet(item: $editingTask) { task in
             TaskEditorView(store: store, task: task)
+        }
+        .sheet(isPresented: $showingBirthdaysSheet) {
+            BirthdaysSheet(store: store)
         }
         .onReceive(NotificationCenter.default.publisher(for: .harborDismissOverlay)) { _ in
             if inspectingEventID != nil {

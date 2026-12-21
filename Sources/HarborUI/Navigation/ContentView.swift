@@ -1,5 +1,8 @@
 import SwiftUI
 import HarborCore
+#if os(macOS)
+import AppKit
+#endif
 
 public extension Notification.Name {
     static let harborQuickAdd = Notification.Name("harbor.quickAdd")
@@ -17,7 +20,12 @@ public struct ContentView: View {
     @State private var editingTimeBlock: TimeBlock? = nil
     @State private var visibleUndoToast: UndoAction? = nil
     @State private var toastDismissTask: Task<Void, Never>? = nil
+    @State private var liveNow: Date = Date()
     private let nowReference: Date?
+
+    private var effectiveNow: Date {
+        nowReference ?? liveNow
+    }
 
     public init(store: HarborStore, initialSection: HarborSection = .today, nowReference: Date? = nil) {
         self.store = store
@@ -155,6 +163,28 @@ public struct ContentView: View {
         } message: {
             Text(store.lastError ?? "")
         }
+        .task {
+            guard nowReference == nil else { return }
+            while !Task.isCancelled {
+                let current = Date()
+                liveNow = current
+                // Align to the exact start of the next minute for crisp, near-zero-CPU updates.
+                let secondsIntoMinute = current.timeIntervalSince1970.truncatingRemainder(dividingBy: 60)
+                let delay = max(1, 60.0 - secondsIntoMinute + 0.05)
+                try? await Task.sleep(for: .seconds(delay))
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            if nowReference == nil { liveNow = Date() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemClockDidChange)) { _ in
+            if nowReference == nil { liveNow = Date() }
+        }
+        #if os(macOS)
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)) { _ in
+            if nowReference == nil { liveNow = Date() }
+        }
+        #endif
     }
 
     @ViewBuilder
@@ -163,7 +193,7 @@ public struct ContentView: View {
         case .today:
             TodayView(
                 store: store,
-                nowReference: nowReference,
+                nowReference: effectiveNow,
                 onQuickAdd: {
                     quickAddMode = .task
                     showingQuickAdd = true
@@ -176,13 +206,13 @@ public struct ContentView: View {
                 onOpenHabits: { selection = .habits }
             )
         case .calendar:
-            CalendarView(store: store, initialDate: nowReference ?? Date(), nowReference: nowReference)
+            CalendarView(store: store, initialDate: effectiveNow, nowReference: effectiveNow)
         case .tasks:
-            TasksView(store: store)
+            TasksView(store: store, nowReference: effectiveNow)
         case .habits:
-            HabitsView(store: store, nowReference: nowReference)
+            HabitsView(store: store, nowReference: effectiveNow)
         case .timeBlocks:
-            TimeBlocksView(store: store, initialDate: nowReference ?? Date(), nowReference: nowReference)
+            TimeBlocksView(store: store, initialDate: effectiveNow, nowReference: effectiveNow)
         case .lists:
             ListsView(store: store)
         case .settings:

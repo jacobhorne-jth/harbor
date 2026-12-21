@@ -12,6 +12,7 @@ public struct HabitEditorSheet: View {
     @State private var unit: String
     @State private var categoryID: UUID?
     @State private var weekdays: Set<Int>
+    @State private var startDate: Date
 
     private let original: Habit?
 
@@ -27,6 +28,7 @@ public struct HabitEditorSheet: View {
         self._categoryID = State(initialValue: habit?.categoryID)
         let days = habit?.scheduledWeekdays ?? []
         self._weekdays = State(initialValue: days.isEmpty ? Set(1...7) : Set(days))
+        self._startDate = State(initialValue: habit?.createdAt ?? Date())
     }
 
     public var body: some View {
@@ -118,17 +120,32 @@ public struct HabitEditorSheet: View {
                 }
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Category")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                CategoryPicker(
-                    store: store,
-                    selection: $categoryID,
-                    noneTitle: "None",
-                    style: .field
-                )
-                .frame(maxWidth: 220, alignment: .leading)
+            HStack(alignment: .top, spacing: 20) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Category")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    CategoryPicker(
+                        store: store,
+                        selection: $categoryID,
+                        noneTitle: "None",
+                        style: .field
+                    )
+                    .frame(width: 210, alignment: .leading)
+                }
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Start date")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(.secondary)
+                    DatePicker(
+                        "",
+                        selection: $startDate,
+                        in: ...Date(),
+                        displayedComponents: [.date]
+                    )
+                    .labelsHidden()
+                }
             }
 
             Rectangle()
@@ -180,6 +197,8 @@ public struct HabitEditorSheet: View {
         let target = max(1, parsedTarget)
         let schedule = (kind == .frequency || weekdays.count == 7) ? [] : weekdays.sorted()
 
+        let normalizedStart = Calendar.current.startOfDay(for: startDate)
+
         if var existing = original {
             existing.name = trimmed
             existing.kind = kind
@@ -187,6 +206,7 @@ public struct HabitEditorSheet: View {
             existing.unit = unit.trimmingCharacters(in: .whitespacesAndNewlines)
             existing.categoryID = categoryID
             existing.scheduledWeekdays = schedule
+            existing.createdAt = normalizedStart
             store.updateHabit(existing)
         } else {
             store.createHabit(
@@ -195,7 +215,8 @@ public struct HabitEditorSheet: View {
                 targetValue: target,
                 unit: unit.trimmingCharacters(in: .whitespacesAndNewlines),
                 categoryID: categoryID,
-                scheduledWeekdays: schedule
+                scheduledWeekdays: schedule,
+                createdAt: normalizedStart
             )
         }
     }

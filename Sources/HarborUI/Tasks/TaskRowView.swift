@@ -23,6 +23,8 @@ public struct TaskRowView: View {
     @State private var isHovered = false
     @State private var showingDatePopover = false
     @State private var showingCategoryPopover = false
+    @State private var showingHoverDatePopover = false
+    @State private var showingHoverCategoryPopover = false
 
     public init(
         task: TaskItem,
@@ -83,6 +85,7 @@ public struct TaskRowView: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .harborCursor(.pointingHand)
             }
 
             VStack(alignment: .leading, spacing: 4) {
@@ -204,7 +207,8 @@ public struct TaskRowView: View {
 
             Spacer(minLength: 8)
 
-            if isHovered {
+            let rowActive = isHovered || showingDatePopover || showingCategoryPopover || showingHoverDatePopover || showingHoverCategoryPopover
+            if rowActive {
                 HStack(spacing: 4) {
                     if let onRestore {
                         Button(action: onRestore) {
@@ -228,7 +232,7 @@ public struct TaskRowView: View {
                     }
                     if let onSetScheduledDate, task.isActive {
                         Button {
-                            showingDatePopover = true
+                            showingHoverDatePopover = true
                         } label: {
                             Image(systemName: "calendar")
                                 .font(.system(size: 12.5))
@@ -239,7 +243,7 @@ public struct TaskRowView: View {
                         .buttonStyle(.plain)
                         .harborCursor(.pointingHand)
                         .help("Set date")
-                        .popover(isPresented: $showingDatePopover, arrowEdge: .bottom) {
+                        .popover(isPresented: $showingHoverDatePopover, arrowEdge: .bottom) {
                             TaskDatePopover(
                                 date: Binding(
                                     get: { task.scheduledDate },
@@ -250,13 +254,13 @@ public struct TaskRowView: View {
                                     set: { newHasTime in onSetScheduledDate(task.scheduledDate, newHasTime) }
                                 ),
                                 referenceDate: nowReference,
-                                onSelect: { showingDatePopover = false }
+                                onSelect: { showingHoverDatePopover = false }
                             )
                         }
                     }
                     if let onAssignCategory, !categoriesByID.isEmpty, task.isActive, task.categoryID == nil {
                         Button {
-                            showingCategoryPopover = true
+                            showingHoverCategoryPopover = true
                         } label: {
                             Image(systemName: "folder")
                                 .font(.system(size: 12.5))
@@ -267,7 +271,7 @@ public struct TaskRowView: View {
                         .buttonStyle(.plain)
                         .harborCursor(.pointingHand)
                         .help("Set category")
-                        .popover(isPresented: $showingCategoryPopover, arrowEdge: .bottom) {
+                        .popover(isPresented: $showingHoverCategoryPopover, arrowEdge: .bottom) {
                             inlineCategoryPopover(currentID: task.categoryID, onAssign: onAssignCategory)
                         }
                     }
@@ -297,10 +301,13 @@ public struct TaskRowView: View {
         .padding(.vertical, isCompact ? 9 : 11)
         .padding(.horizontal, 8)
         .background(
-            isHovered ? Color.primary.opacity(0.035) : Color.clear,
+            (isHovered || showingDatePopover || showingCategoryPopover || showingHoverDatePopover || showingHoverCategoryPopover)
+                ? Color.primary.opacity(0.035)
+                : Color.clear,
             in: RoundedRectangle(cornerRadius: 6)
         )
         .contentShape(Rectangle())
+        .harborCursor(.pointingHand)
         .onTapGesture(perform: onSelect)
         .onHover { hovering in
             isHovered = hovering
@@ -396,6 +403,7 @@ public struct TaskRowView: View {
             Button {
                 onAssign(nil)
                 showingCategoryPopover = false
+                showingHoverCategoryPopover = false
             } label: {
                 HStack(spacing: 9) {
                     Circle()
@@ -425,6 +433,7 @@ public struct TaskRowView: View {
                     Button {
                         onAssign(cat.id)
                         showingCategoryPopover = false
+                        showingHoverCategoryPopover = false
                     } label: {
                         HStack(spacing: 9) {
                             Circle()
